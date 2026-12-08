@@ -8,7 +8,12 @@ namespace SOTR
         [SerializeField] private Transform target;
         [SerializeField, Min(0.01f)] private float degreesPerPixel = 0.12f;
         private float yaw, pitch = 10f;
+        private Camera view;
+        private float baseFov;
+        private bool aiming;
         public Quaternion PlanarRotation => Quaternion.Euler(0f, yaw, 0f);
+        public Vector3 LookDirection => Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward;
+        public void SetAiming(bool active) => aiming = active;
 
         public void Follow(Transform subject)
         {
@@ -25,10 +30,16 @@ namespace SOTR
 
         private void Awake()
         {
+            view = GetComponent<Camera>();
+            baseFov = view.fieldOfView;
             if (target != null) Follow(target);
         }
 
-        private void LateUpdate() => PlaceCamera();
+        private void LateUpdate()
+        {
+            view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, aiming ? baseFov * 0.85f : baseFov, 65f * Time.deltaTime);
+            PlaceCamera();
+        }
 
         private void PlaceCamera()
         {

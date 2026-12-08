@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01da2b9aa4441f244adf63ccbcf9303d, type: 3}
+  m_Name: Arena Balance
+  m_EditorClassIdentifier: Assembly-CSharp::SOTR.SOTRAssetAndBalanceConfigSO
+  playerVisualPrefab: {fileID: 0}
+  botVisualPrefab: {fileID: 0}
+  animatorController: {fileID: 0}
+  daggerVisualPrefab: {fileID: 0}
+  tridentVisualPrefab: {fileID: 0}
+  axeVisualPrefab: {fileID: 0}
+  bowVisualPrefab: {fileID: 0}
+  arrowVisualPrefab: {fileID: 0}
+  medkitVisualPrefab: {fileID: 0}
+  cornucopiaPrefab: {fileID: 0}
+  treePrefabs: []
+  rockPrefabs: []
+  pillarPrefabs: []
+  flowerPrefabs: []
+  weapons:
+  - {fileID: 11400000, guid: 0c9578e2d8612324da166c9682c5ddbe, type: 2}
+  - {fileID: 11400000, guid: 7a33748dc21ae184fae743ff2205cd67, type: 2}
+  - {fileID: 11400000, guid: c18bd63c58dffb748b89ccd90d9fabe5, type: 2}
+  - {fileID: 11400000, guid: abb7257f15efdea489cccf82b9010e39, type: 2}
+  axeBundle: 2
+  playerHP: 100
+  botHP: 100
+  stamina: 100
+  dodgeCost: 12
+  unarmedSpeedBonus: 0.1
+  punchMin: 5
+  punchMax: 15
+  healSeconds: 2
+  healAmount: 40
+  careerBerserkChance: 0.78
+  outerBerserkChance: 0.28
+  soundBank: {fileID: 11400000, guid: 79858baf5390e144fae2772472ba5756, type: 2}

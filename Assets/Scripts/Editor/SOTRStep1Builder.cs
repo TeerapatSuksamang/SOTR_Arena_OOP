@@ -8,19 +8,24 @@ namespace SOTR.Editor
 {
     public static class SOTRStep1Builder
     {
-        private const string Output = "Assets/Scripts/Step1Test";
-
         [MenuItem("SOTR Tools/Build Step 1 Player Test Scene")]
-        public static void Build()
+        public static void Build() => BuildScene(false);
+
+        [MenuItem("SOTR Tools/Build Step 2 Weapons & Inventory Test Scene")]
+        public static void BuildWeaponsTest() => BuildScene(true);
+
+        private static void BuildScene(bool weapons)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
                 !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            if (!AssetDatabase.IsValidFolder(Output)) AssetDatabase.CreateFolder("Assets/Scripts", "Step1Test");
-            Material grass = MakeMaterial("Meadow", new Color(0.26f, 0.42f, 0.22f));
-            Material stone = MakeMaterial("Stone", new Color(0.32f, 0.35f, 0.36f));
-            Material gold = MakeMaterial("CornucopiaGold", new Color(0.87f, 0.61f, 0.17f));
-            Material blue = MakeMaterial("TributeBlue", new Color(0.12f, 0.35f, 0.58f));
-            Material straw = MakeMaterial("TargetStraw", new Color(0.69f, 0.37f, 0.18f));
+            string folder = weapons ? "Step2Test" : "Step1Test";
+            string output = "Assets/Scripts/" + folder;
+            if (!AssetDatabase.IsValidFolder(output)) AssetDatabase.CreateFolder("Assets/Scripts", folder);
+            Material grass = MakeMaterial(output, "Meadow", new Color(0.26f, 0.42f, 0.22f));
+            Material stone = MakeMaterial(output, "Stone", new Color(0.32f, 0.35f, 0.36f));
+            Material gold = MakeMaterial(output, "CornucopiaGold", new Color(0.87f, 0.61f, 0.17f));
+            Material blue = MakeMaterial(output, "TributeBlue", new Color(0.12f, 0.35f, 0.58f));
+            Material straw = MakeMaterial(output, "TargetStraw", new Color(0.69f, 0.37f, 0.18f));
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Transform arena = new GameObject("Training Meadow").transform;
@@ -40,12 +45,13 @@ namespace SOTR.Editor
             RenderSettings.ambientLight = new Color(0.58f, 0.61f, 0.65f);
 
             GameObject player = new GameObject("Player");
-            player.transform.position = new Vector3(0f, 0.03f, -4f);
+            player.transform.position = new Vector3(0f, 0.03f, weapons ? -8f : -4f);
             CharacterController controller = player.AddComponent<CharacterController>();
             controller.height = 1.85f;
             controller.center = Vector3.up * 0.925f;
             controller.radius = 0.34f;
             MakeBody(player.transform, blue, gold);
+            player.AddComponent<TributeInventory>();
             PlayerTribute tribute = player.AddComponent<PlayerTribute>();
 
             Camera camera = new GameObject("Shoulder Camera").AddComponent<Camera>();
@@ -59,22 +65,74 @@ namespace SOTR.Editor
             rig.Follow(player.transform);
             tribute.SetCamera(rig);
 
-            MakeDummy("Practice Target A", new Vector3(-1.5f, 0f, 0f), straw, gold);
-            MakeDummy("Practice Target B", new Vector3(2f, 0f, 2f), straw, gold);
-            string path = AssetDatabase.GenerateUniqueAssetPath(Output + "/Step1PlayerTest.unity");
+            if (weapons)
+            {
+                Vector3 start = new Vector3(0f, 0f, player.transform.position.z);
+                PlaceRange(arena, start, output, stone, straw, gold);
+                player.AddComponent<TrainingLoadoutDisplay>();
+            }
+            else
+            {
+                MakeDummy("Practice Target A", new Vector3(-1.5f, 0f, 0f), straw, gold);
+                MakeDummy("Practice Target B", new Vector3(2f, 0f, 2f), straw, gold);
+            }
+            string sceneName = weapons ? "Step2WeaponsTest" : "Step1PlayerTest";
+            string path = AssetDatabase.GenerateUniqueAssetPath($"{output}/{sceneName}.unity");
             if (!EditorSceneManager.SaveScene(scene, path))
                 throw new System.IO.IOException($"Unable to save the test scene at {path}.");
             Selection.activeGameObject = player;
-            Debug.Log($"Step 1 test scene saved at {path}. Press Play and click the Game view to capture the mouse.");
+            Debug.Log($"Test scene saved at {path}. Press Play and click the Game view to capture the mouse.");
         }
 
-        private static Material MakeMaterial(string name, Color color)
+        private static void PlaceRange(Transform arena, Vector3 start, string output, Material stone, Material straw, Material gold)
+        {
+            // Separate shooting lanes, with each target the labelled distance from the gold starting mark.
+            Shape(arena, "Firing Mark", PrimitiveType.Cylinder, start + Vector3.up * 0.005f,
+                new Vector3(0.9f, 0.005f, 0.9f), gold);
+            MakeDummy("Near target", start + Quaternion.Euler(0f, 35f, 0f) * Vector3.forward * 2f, straw, gold, "2 m");
+            MakeDummy("Thrust target", start + Quaternion.Euler(0f, -18f, 0f) * Vector3.forward * 9f, straw, gold, "9 m");
+            MakeDummy("Archery target", start + Vector3.forward * 20f, straw, gold, "20 m");
+            WeaponKind[] kinds = { WeaponKind.Dagger, WeaponKind.Trident, WeaponKind.Axe, WeaponKind.Bow };
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                WeaponKind kind = kinds[i];
+                string path = $"{output}/{kind}.asset";
+                var config = AssetDatabase.LoadAssetAtPath<WeaponConfigSO>(path);
+                if (config == null)
+                {
+                    config = ScriptableObject.CreateInstance<WeaponConfigSO>();
+                    config.SetDefaults(kind);
+                    AssetDatabase.CreateAsset(config, path);
+                }
+                string label = kind == WeaponKind.Axe ? "Axe x2" : kind.ToString();
+                Pedestal(arena, start, i, label, stone).AddComponent<WeaponPickup>()
+                    .Configure(config, kind == WeaponKind.Axe ? 2 : 1);
+            }
+            Pedestal(arena, start, 4, "Arrows x12", stone).AddComponent<SupplyPickup>().Configure(true, 12);
+            Pedestal(arena, start, 5, "Medkits x2", stone).AddComponent<SupplyPickup>().Configure(false, 2);
+        }
+
+        private static GameObject Pedestal(Transform arena, Vector3 start, int index, string title, Material stone)
+        {
+            Transform stand = new GameObject(title + " Stand").transform;
+            stand.SetParent(arena, false);
+            float side = index % 2 == 0 ? -1f : 1f;
+            stand.position = start + new Vector3(side * (1.45f + 0.8f * (index / 2)), 0f, -1.8f * (index / 2));
+            Shape(stand, "Plinth", PrimitiveType.Cylinder, Vector3.up * 0.16f, new Vector3(1.2f, 0.16f, 1.2f), stone, true);
+            Label(stand, "Contents", 1.48f, Color.white).text = title;
+            var item = new GameObject(title);
+            item.transform.SetParent(stand, false);
+            item.transform.localPosition = Vector3.up * 0.91f;
+            return item;
+        }
+
+        public static Material MakeMaterial(string output, string name, Color color)
         {
             Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             bool builtIn = GraphicsSettings.currentRenderPipeline == null;
             if (builtIn) shader = Shader.Find("Standard") ?? shader;
             if (shader == null) throw new System.InvalidOperationException("A Lit or Standard shader is required.");
-            string path = $"{Output}/{name}_{(builtIn ? "Standard" : "URP")}.mat";
+            string path = $"{output}/{name}_{(builtIn ? "Standard" : "URP")}.mat";
             Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (existing != null) return existing;
             var material = new Material(shader) { name = name, color = color };
@@ -82,7 +140,7 @@ namespace SOTR.Editor
             return material;
         }
 
-        private static void MakeDummy(string name, Vector3 position, Material body, Material trim)
+        private static void MakeDummy(string name, Vector3 position, Material body, Material trim, string distance = "")
         {
             GameObject root = new GameObject(name);
             root.transform.position = position;
@@ -96,7 +154,7 @@ namespace SOTR.Editor
             hp.text = $"{TributeStats.MaxHealth} / {TributeStats.MaxHealth} HP";
             TextMesh damage = Label(root.transform, "Damage", 2.46f, new Color(1f, 0.78f, 0.25f));
             damage.text = "";
-            root.AddComponent<TrainingDummy>().SetLabels(hp, damage);
+            root.AddComponent<TrainingDummy>().SetLabels(hp, damage, distance);
         }
 
         private static TextMesh Label(Transform parent, string name, float height, Color color)
@@ -115,7 +173,7 @@ namespace SOTR.Editor
             return label;
         }
 
-        private static void MakeBody(Transform root, Material body, Material trim)
+        public static void MakeBody(Transform root, Material body, Material trim)
         {
             Transform visual = new GameObject("VisualRoot").transform;
             visual.SetParent(root, false);

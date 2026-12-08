@@ -7,16 +7,18 @@ namespace SOTR
     {
         [SerializeField] private TextMesh healthLabel;
         [SerializeField] private TextMesh damageLabel;
+        [SerializeField] private string rangeLabel;
         private TributeStats stats;
         private TributeVisualBridge visuals;
         private Vector3 damageOrigin;
         private float damageTime;
         public bool IsAlive => stats.IsAlive;
 
-        public void SetLabels(TextMesh health, TextMesh damage)
+        public void SetLabels(TextMesh health, TextMesh damage, string distance = "")
         {
             healthLabel = health;
             damageLabel = damage;
+            rangeLabel = distance;
         }
 
         private void Awake()
@@ -43,7 +45,11 @@ namespace SOTR
             visuals?.FlashHit();
         }
 
-        private void ShowHealth(int hp) => healthLabel.text = $"{hp} / {TributeStats.MaxHealth} HP";
+        private void ShowHealth(int hp)
+        {
+            string prefix = string.IsNullOrEmpty(rangeLabel) ? "" : rangeLabel + "   ";
+            healthLabel.text = $"{prefix}{hp} / {TributeStats.MaxHealth} HP";
+        }
 
         private void LateUpdate()
         {

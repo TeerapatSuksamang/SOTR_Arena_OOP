@@ -33,7 +33,30 @@ namespace SOTR
 
         private void Awake()
         {
+            var cfg=MatchManager.Config;
+            var prefab=cfg==null?null:GetComponentInParent<PlayerTribute>()!=null?cfg.playerVisualPrefab:cfg.botVisualPrefab;
+            if(prefab)
+            {
+                foreach(Transform child in transform) child.gameObject.SetActive(false);
+                var model=WeaponVisuals.Attach(transform,prefab);
+                model.localPosition=Vector3.down*transform.localPosition.y;
+                animator=model.GetComponentInChildren<Animator>();
+                rightHandSocket=null;
+                leftFist=rightFist=null;
+                if(animator && animator.isHuman)
+                {
+                    leftFist=animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                    rightFist=animator.GetBoneTransform(HumanBodyBones.RightHand);
+                }
+            }
             if (animator == null) animator = GetComponentInChildren<Animator>();
+            if(cfg!=null && cfg.animatorController!=null)
+            {
+                if(!animator) animator=gameObject.AddComponent<Animator>();
+                animator.runtimeAnimatorController=cfg.animatorController;
+                animator.applyRootMotion=false;
+            }
+            else if(cfg!=null && animator) animator.enabled=false;
             if (rightHandSocket == null)
             {
                 Transform hand = animator != null && animator.isHuman
@@ -50,6 +73,13 @@ namespace SOTR
             for (int i = 0; i < surfaces.Length; i++)
                 originalTints[i] = new MaterialPropertyBlock();
             tint = new MaterialPropertyBlock();
+        }
+
+        public void ResetRound()
+        {
+            walkPhase=punchTime=0f;
+            if(Animated) animator.Rebind();
+            Pose(0f,-1f,0f);
         }
 
         public void Punch()
