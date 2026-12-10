@@ -71,9 +71,6 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 		
 
 		HLSLINCLUDE
-		#pragma target 4.5
-		#pragma prefer_hlslcc gles
-		// ensure rendering platforms toggle list is visible
 
 		#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
 		#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Filtering.hlsl"
@@ -197,6 +194,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			
 
 			HLSLPROGRAM
+			#pragma target 3.5
 
 			#pragma multi_compile_fragment _ALPHATEST_ON
 			#define _NORMAL_DROPOFF_TS 1
@@ -224,7 +222,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			#pragma multi_compile_fragment _ _DBUFFER_MRT1 _DBUFFER_MRT2 _DBUFFER_MRT3
 			#pragma multi_compile _ _LIGHT_LAYERS
 			#pragma multi_compile_fragment _ _LIGHT_COOKIES
-			#pragma multi_compile _ _FORWARD_PLUS
+			#pragma multi_compile _ _CLUSTER_LIGHT_LOOP
 
 			#pragma multi_compile _ LIGHTMAP_SHADOW_MIXING
 			#pragma multi_compile _ SHADOWS_SHADOWMASK
@@ -262,10 +260,6 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			#if defined(LOD_FADE_CROSSFADE)
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
             #endif
-
-			#if defined(UNITY_INSTANCING_ENABLED) && defined(_TERRAIN_INSTANCED_PERPIXEL_NORMAL)
-				#define ENABLE_TERRAIN_PERPIXEL_NORMAL
-			#endif
 
 			#define ASE_NEEDS_VERT_POSITION
 			#define ASE_NEEDS_FRAG_WORLD_VIEW_DIR
@@ -365,7 +359,8 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				int _PassValue;
 			#endif
 
-			sampler2D _BaseTexture;
+			TEXTURE2D(_BaseTexture);
+			SAMPLER(sampler_BaseTexture);
 
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -466,10 +461,6 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 
 				OUTPUT_SH4( vertexInput.positionWS, normalInput.normalWS.xyz, GetWorldSpaceNormalizeViewDir( vertexInput.positionWS ), output.lightmapUVOrVertexSH.xyz, output.probeOcclusion );
 
-				#if defined(ENABLE_TERRAIN_PERPIXEL_NORMAL)
-					output.lightmapUVOrVertexSH.zw = input.texcoord.xy;
-					output.lightmapUVOrVertexSH.xy = input.texcoord.xy * unity_LightmapST.xy + unity_LightmapST.zw;
-				#endif
 
 				#if defined(ASE_FOG) || defined(_ADDITIONAL_LIGHTS_VERTEX)
 					output.fogFactorAndVertexLight = 0;
@@ -587,7 +578,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 						,out float outputDepth : ASE_SV_DEPTH
 						#endif
 						#ifdef _WRITE_RENDERING_LAYERS
-						, out float4 outRenderingLayers : SV_Target1
+						, out uint outRenderingLayers : SV_Target1
 						#endif
 						 ) : SV_Target
 			{
@@ -598,16 +589,9 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 					LODFadeCrossFade( input.positionCS );
 				#endif
 
-				#if defined(ENABLE_TERRAIN_PERPIXEL_NORMAL)
-					float2 sampleCoords = (input.lightmapUVOrVertexSH.zw / _TerrainHeightmapRecipSize.zw + 0.5f) * _TerrainHeightmapRecipSize.xy;
-					float3 WorldNormal = TransformObjectToWorldNormal(normalize(SAMPLE_TEXTURE2D(_TerrainNormalmapTexture, sampler_TerrainNormalmapTexture, sampleCoords).rgb * 2 - 1));
-					float3 WorldTangent = -cross(GetObjectToWorldMatrix()._13_23_33, WorldNormal);
-					float3 WorldBiTangent = cross(WorldNormal, -WorldTangent);
-				#else
-					float3 WorldNormal = normalize( input.tSpace0.xyz );
-					float3 WorldTangent = input.tSpace1.xyz;
-					float3 WorldBiTangent = input.tSpace2.xyz;
-				#endif
+				float3 WorldNormal = normalize( input.tSpace0.xyz );
+				float3 WorldTangent = input.tSpace1.xyz;
+				float3 WorldBiTangent = input.tSpace2.xyz;
 
 				float3 WorldPosition = float3(input.tSpace0.w,input.tSpace1.w,input.tSpace2.w);
 				float3 WorldViewDirection = _WorldSpaceCameraPos.xyz  - WorldPosition;
@@ -627,7 +611,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				WorldViewDirection = SafeNormalize( WorldViewDirection );
 
 				float2 uv_BaseTexture2 = input.ase_texcoord9.xy;
-				float4 tex2DNode2 = tex2D( _BaseTexture, uv_BaseTexture2 );
+				float4 tex2DNode2 = SAMPLE_TEXTURE2D(_BaseTexture, sampler_BaseTexture, uv_BaseTexture2);
 				float grayscale180 = (tex2DNode2.rgb.r + tex2DNode2.rgb.g + tex2DNode2.rgb.b) / 3;
 				float4 temp_cast_1 = (grayscale180).xxxx;
 				float clampResult738 = clamp( ( (0.5 + (input.ase_texcoord10.y - 0.0) * (2.0 - 0.5) / (1.0 - 0.0)) * _Gradient ) , -1.0 , 1.0 );
@@ -723,11 +707,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 					inputData.vertexLighting = input.fogFactorAndVertexLight.yzw;
 				#endif
 
-				#if defined(ENABLE_TERRAIN_PERPIXEL_NORMAL)
-					float3 SH = SampleSH(inputData.normalWS.xyz);
-				#else
-					float3 SH = input.lightmapUVOrVertexSH.xyz;
-				#endif
+				float3 SH = input.lightmapUVOrVertexSH.xyz;
 
 				#if defined(DYNAMICLIGHTMAP_ON)
 					inputData.bakedGI = SAMPLE_GI(input.lightmapUVOrVertexSH.xy, input.dynamicLightmapUV.xy, SH, inputData.normalWS);
@@ -806,10 +786,10 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 					#if defined(_ADDITIONAL_LIGHTS)
 						uint meshRenderingLayers = GetMeshRenderingLayer();
 						uint pixelLightCount = GetAdditionalLightsCount();
-						#if USE_FORWARD_PLUS
+						#if USE_CLUSTER_LIGHT_LOOP
 							[loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
 							{
-								FORWARD_PLUS_SUBTRACTIVE_LIGHT_CHECK
+								CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
 
 								Light light = GetAdditionalLight(lightIndex, inputData.positionWS, inputData.shadowMask);
 								#ifdef _LIGHT_LAYERS
@@ -855,10 +835,10 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 					#if defined(_ADDITIONAL_LIGHTS)
 						uint meshRenderingLayers = GetMeshRenderingLayer();
 						uint pixelLightCount = GetAdditionalLightsCount();
-						#if USE_FORWARD_PLUS
+						#if USE_CLUSTER_LIGHT_LOOP
 							[loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
 							{
-								FORWARD_PLUS_SUBTRACTIVE_LIGHT_CHECK
+								CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
 
 								Light light = GetAdditionalLight(lightIndex, inputData.positionWS, inputData.shadowMask);
 								#ifdef _LIGHT_LAYERS
@@ -908,8 +888,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				#endif
 
 				#ifdef _WRITE_RENDERING_LAYERS
-					uint renderingLayers = GetMeshRenderingLayer();
-					outRenderingLayers = float4( EncodeMeshRenderingLayer( renderingLayers ), 0, 0, 0 );
+					outRenderingLayers = EncodeMeshRenderingLayer();
 				#endif
 
 				return color;
@@ -930,6 +909,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			ColorMask 0
 
 			HLSLPROGRAM
+			#pragma target 3.5
 
 			#pragma multi_compile _ALPHATEST_ON
 			#define _NORMAL_DROPOFF_TS 1
@@ -1048,7 +1028,8 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				int _PassValue;
 			#endif
 
-			sampler2D _BaseTexture;
+			TEXTURE2D(_BaseTexture);
+			SAMPLER(sampler_BaseTexture);
 
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -1258,7 +1239,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				#endif
 
 				float2 uv_BaseTexture2 = input.ase_texcoord3.xy;
-				float4 tex2DNode2 = tex2D( _BaseTexture, uv_BaseTexture2 );
+				float4 tex2DNode2 = SAMPLE_TEXTURE2D(_BaseTexture, sampler_BaseTexture, uv_BaseTexture2);
 				float GENERALALPHA505 = tex2DNode2.a;
 				float ALPHACUTOFF496 = ( 1.0 - step( GENERALALPHA505 , ( 1.0 - _LeavesThickness ) ) );
 				
@@ -1304,6 +1285,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			AlphaToMask Off
 
 			HLSLPROGRAM
+			#pragma target 3.5
 
 			#pragma multi_compile _ALPHATEST_ON
 			#define _NORMAL_DROPOFF_TS 1
@@ -1419,7 +1401,8 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				int _PassValue;
 			#endif
 
-			sampler2D _BaseTexture;
+			TEXTURE2D(_BaseTexture);
+			SAMPLER(sampler_BaseTexture);
 
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -1612,7 +1595,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				#endif
 
 				float2 uv_BaseTexture2 = input.ase_texcoord3.xy;
-				float4 tex2DNode2 = tex2D( _BaseTexture, uv_BaseTexture2 );
+				float4 tex2DNode2 = SAMPLE_TEXTURE2D(_BaseTexture, sampler_BaseTexture, uv_BaseTexture2);
 				float GENERALALPHA505 = tex2DNode2.a;
 				float ALPHACUTOFF496 = ( 1.0 - step( GENERALALPHA505 , ( 1.0 - _LeavesThickness ) ) );
 				
@@ -1651,6 +1634,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			Cull Off
 
 			HLSLPROGRAM
+			#pragma target 3.5
 			#pragma multi_compile_fragment _ALPHATEST_ON
 			#define _NORMAL_DROPOFF_TS 1
 			#define ASE_FOG 1
@@ -1766,7 +1750,8 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				int _PassValue;
 			#endif
 
-			sampler2D _BaseTexture;
+			TEXTURE2D(_BaseTexture);
+			SAMPLER(sampler_BaseTexture);
 
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -1988,7 +1973,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				#endif
 
 				float2 uv_BaseTexture2 = input.ase_texcoord4.xy;
-				float4 tex2DNode2 = tex2D( _BaseTexture, uv_BaseTexture2 );
+				float4 tex2DNode2 = SAMPLE_TEXTURE2D(_BaseTexture, sampler_BaseTexture, uv_BaseTexture2);
 				float grayscale180 = (tex2DNode2.rgb.r + tex2DNode2.rgb.g + tex2DNode2.rgb.b) / 3;
 				float4 temp_cast_1 = (grayscale180).xxxx;
 				float clampResult738 = clamp( ( (0.5 + (input.ase_texcoord5.y - 0.0) * (2.0 - 0.5) / (1.0 - 0.0)) * _Gradient ) , -1.0 , 1.0 );
@@ -2053,6 +2038,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			ColorMask RGBA
 
 			HLSLPROGRAM
+			#pragma target 3.5
 
 			#pragma multi_compile_fragment _ALPHATEST_ON
 			#define _NORMAL_DROPOFF_TS 1
@@ -2160,7 +2146,8 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				int _PassValue;
 			#endif
 
-			sampler2D _BaseTexture;
+			TEXTURE2D(_BaseTexture);
+			SAMPLER(sampler_BaseTexture);
 
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -2362,7 +2349,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				#endif
 
 				float2 uv_BaseTexture2 = input.ase_texcoord2.xy;
-				float4 tex2DNode2 = tex2D( _BaseTexture, uv_BaseTexture2 );
+				float4 tex2DNode2 = SAMPLE_TEXTURE2D(_BaseTexture, sampler_BaseTexture, uv_BaseTexture2);
 				float grayscale180 = (tex2DNode2.rgb.r + tex2DNode2.rgb.g + tex2DNode2.rgb.b) / 3;
 				float4 temp_cast_1 = (grayscale180).xxxx;
 				float clampResult738 = clamp( ( (0.5 + (input.ase_texcoord3.y - 0.0) * (2.0 - 0.5) / (1.0 - 0.0)) * _Gradient ) , -1.0 , 1.0 );
@@ -2419,6 +2406,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			ZWrite On
 
 			HLSLPROGRAM
+			#pragma target 3.5
 
 			#pragma multi_compile _ALPHATEST_ON
 			#define _NORMAL_DROPOFF_TS 1
@@ -2540,7 +2528,8 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				int _PassValue;
 			#endif
 
-			sampler2D _BaseTexture;
+			TEXTURE2D(_BaseTexture);
+			SAMPLER(sampler_BaseTexture);
 
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -2724,7 +2713,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 						,out float outputDepth : ASE_SV_DEPTH
 						#endif
 						#ifdef _WRITE_RENDERING_LAYERS
-						, out float4 outRenderingLayers : SV_Target1
+						, out uint outRenderingLayers : SV_Target1
 						#endif
 						 )
 			{
@@ -2747,7 +2736,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				#endif
 
 				float2 uv_BaseTexture2 = input.ase_texcoord5.xy;
-				float4 tex2DNode2 = tex2D( _BaseTexture, uv_BaseTexture2 );
+				float4 tex2DNode2 = SAMPLE_TEXTURE2D(_BaseTexture, sampler_BaseTexture, uv_BaseTexture2);
 				float GENERALALPHA505 = tex2DNode2.a;
 				float ALPHACUTOFF496 = ( 1.0 - step( GENERALALPHA505 , ( 1.0 - _LeavesThickness ) ) );
 				
@@ -2795,8 +2784,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				#endif
 
 				#ifdef _WRITE_RENDERING_LAYERS
-					uint renderingLayers = GetMeshRenderingLayer();
-					outRenderingLayers = float4(EncodeMeshRenderingLayer(renderingLayers), 0, 0, 0);
+					outRenderingLayers = EncodeMeshRenderingLayer();
 				#endif
 			}
 			ENDHLSL
@@ -2813,6 +2801,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			AlphaToMask Off
 
 			HLSLPROGRAM
+			#pragma target 3.5
 
 			#define _NORMAL_DROPOFF_TS 1
 			#define ASE_FOG 1
@@ -2913,7 +2902,8 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				int _PassValue;
 			#endif
 
-			sampler2D _BaseTexture;
+			TEXTURE2D(_BaseTexture);
+			SAMPLER(sampler_BaseTexture);
 
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -3091,7 +3081,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				SurfaceDescription surfaceDescription = (SurfaceDescription)0;
 
 				float2 uv_BaseTexture2 = input.ase_texcoord.xy;
-				float4 tex2DNode2 = tex2D( _BaseTexture, uv_BaseTexture2 );
+				float4 tex2DNode2 = SAMPLE_TEXTURE2D(_BaseTexture, sampler_BaseTexture, uv_BaseTexture2);
 				float GENERALALPHA505 = tex2DNode2.a;
 				float ALPHACUTOFF496 = ( 1.0 - step( GENERALALPHA505 , ( 1.0 - _LeavesThickness ) ) );
 				
@@ -3131,6 +3121,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			AlphaToMask Off
 
 			HLSLPROGRAM
+			#pragma target 3.5
 
 			#define _NORMAL_DROPOFF_TS 1
 			#define ASE_FOG 1
@@ -3231,7 +3222,8 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				int _PassValue;
 			#endif
 
-			sampler2D _BaseTexture;
+			TEXTURE2D(_BaseTexture);
+			SAMPLER(sampler_BaseTexture);
 
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -3408,7 +3400,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 				SurfaceDescription surfaceDescription = (SurfaceDescription)0;
 
 				float2 uv_BaseTexture2 = input.ase_texcoord.xy;
-				float4 tex2DNode2 = tex2D( _BaseTexture, uv_BaseTexture2 );
+				float4 tex2DNode2 = SAMPLE_TEXTURE2D(_BaseTexture, sampler_BaseTexture, uv_BaseTexture2);
 				float GENERALALPHA505 = tex2DNode2.a;
 				float ALPHACUTOFF496 = ( 1.0 - step( GENERALALPHA505 , ( 1.0 - _LeavesThickness ) ) );
 				
@@ -3448,6 +3440,7 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 			ColorMask RG
 
 			HLSLPROGRAM
+			#pragma target 3.5
 
 			#pragma multi_compile _ALPHATEST_ON
 			#define _NORMAL_DROPOFF_TS 1
@@ -3640,8 +3633,6 @@ Shader "Polytope Studio/PT_Vegetation_Foliage_Shader"
 		
 	}
 	
-	
-	FallBack "Hidden/Shader Graph/FallbackError"
 	
 	Fallback Off
 }

@@ -112,6 +112,13 @@ namespace SOTR
         private void Awake()
         {
             view = GetComponent<Camera>();
+            // Both the menu and gameplay use this camera, including in older solid-color scenes.
+            var config = MatchManager.Config;
+            if (config && config.arenaSkybox)
+                RenderSettings.skybox = config.arenaSkybox;
+            if (MatchManager.Instance && RenderSettings.skybox)
+                view.clearFlags = CameraClearFlags.Skybox;
+
             if (target != null) Follow(target);
         }
 

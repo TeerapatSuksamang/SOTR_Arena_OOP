@@ -14,6 +14,9 @@ namespace SOTR.Editor
             if(EditorApplication.isPlayingOrWillChangePlaymode || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             if(!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets","Config");
             var config=Asset<SOTRAssetAndBalanceConfigSO>("Arena Balance");
+            if(!config.arenaSkybox)
+                config.arenaSkybox=AssetDatabase.LoadAssetAtPath<Material>(
+                    "Assets/Fantasy Skybox FREE/Panoramics/FS003/FS003_Snowy.mat");
             if(!config.soundBank) config.soundBank=Asset<SoundBankSO>("Arena Sound Bank");
             System.Array.Resize(ref config.weapons,4);
             for(int i=0;i<4;i++)
@@ -46,6 +49,7 @@ namespace SOTR.Editor
             sun.type=LightType.Directional; sun.shadows=LightShadows.Soft;
             sun.transform.rotation=Quaternion.Euler(43,-32,0);
             RenderSettings.sun=sun;
+            if(config.arenaSkybox) RenderSettings.skybox=config.arenaSkybox;
             RenderSettings.ambientMode=AmbientMode.Flat;
             RenderSettings.ambientLight=new Color(.64f,.67f,.65f);
             var blue=SOTRStep1Builder.MakeMaterial(Folder,"Tribute blue",new Color(.12f,.38f,.55f));
@@ -76,7 +80,7 @@ namespace SOTR.Editor
             }
             var cam=new GameObject("Shoulder Camera").AddComponent<Camera>();
             cam.tag="MainCamera";cam.fieldOfView=63;cam.nearClipPlane=.08f;
-            cam.backgroundColor=new Color(.62f,.76f,.86f);cam.clearFlags=CameraClearFlags.SolidColor;
+            cam.backgroundColor=new Color(.62f,.76f,.86f);cam.clearFlags=CameraClearFlags.Skybox;
             cam.gameObject.AddComponent<AudioListener>();
             var rig=cam.gameObject.AddComponent<ThirdPersonCameraRig>();
             rig.Follow(match.player.transform);match.player.SetCamera(rig);

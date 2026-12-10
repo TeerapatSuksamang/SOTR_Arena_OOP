@@ -10,6 +10,7 @@ namespace SOTR
         [Header("Equipment models")]
         [SerializeField] public GameObject daggerVisualPrefab, tridentVisualPrefab, axeVisualPrefab, bowVisualPrefab, arrowVisualPrefab, medkitVisualPrefab;
         [Header("Arena scenery")]
+        [SerializeField] public Material arenaSkybox;
         [SerializeField] public GameObject cornucopiaPrefab;
         [SerializeField] public GameObject[] treePrefabs, rockPrefabs, pillarPrefabs, flowerPrefabs;
         [Header("Weapon balance assets (Dagger, Trident, Axe, Bow)")]
