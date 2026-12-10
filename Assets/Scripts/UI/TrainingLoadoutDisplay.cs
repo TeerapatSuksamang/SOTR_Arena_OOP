@@ -9,7 +9,7 @@ namespace SOTR
 
         private void OnGUI()
         {
-            if (inventory == null) return;
+            if (MatchManager.Instance || inventory == null) return;
             GUILayout.BeginArea(new Rect(12f, 12f, 440f, 105f), GUI.skin.box);
             GUILayout.Label(Slot(0) + "     " + Slot(1));
             GUILayout.Label($"Arrows  {inventory.Arrows}     Medkits  {inventory.Medkits}");

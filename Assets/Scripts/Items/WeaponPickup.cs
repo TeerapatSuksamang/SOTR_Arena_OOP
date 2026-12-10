@@ -7,6 +7,21 @@ namespace SOTR
         [SerializeField] private WeaponConfigSO config;
         [SerializeField, Range(1, 2)] private int stackCount = 2;
 
+        private WeaponConfigSO placedConfig;
+        private int placedCount;
+
+        protected override void CacheContents()
+        {
+            placedConfig = config;
+            placedCount = stackCount;
+        }
+
+        protected override void RestoreContents()
+        {
+            config = placedConfig;
+            stackCount = placedCount;
+        }
+
         public void Configure(WeaponConfigSO weapon, int count)
         {
             config = weapon;

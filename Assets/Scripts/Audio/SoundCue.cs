@@ -1,1 +1,1 @@
-namespace SOTR { public enum SoundCue { Footsteps, Jump, DodgeRoll, Punch, DaggerSlash, TridentThrust, AxeSwing, AxeThrow, BowShoot, HitConfirm, PlayerHurt, Pickup, Drop, HealTick, HealComplete, CapitolCannon, VictoryFanfare } }
+namespace SOTR { public enum SoundCue { Footsteps, Jump, DodgeRoll, Punch, DaggerSlash, TridentThrust, AxeSwing, AxeThrow, BowShoot, HitConfirm, PlayerHurt, Pickup, Drop, HealTick, HealComplete, CapitolCannon, VictoryFanfare, MeleeHit, BowDraw, CountdownTick, MatchStartHorn } }

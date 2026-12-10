@@ -3,13 +3,17 @@ namespace SOTR
 {
     public sealed class WorldSpaceTagManager : MonoBehaviour
     {
+        [Header("Overhead display")]
+        [SerializeField] private bool showHealthBar = true;
+        [SerializeField] private bool showNameLabel = false;
+        [SerializeField] private bool showAiStateText = false;
         private SmartBotTribute bot;
         private TextMesh badge;
         private Transform fill;
         private void Start()
         {
             bot=GetComponent<SmartBotTribute>();
-            badge=Label("District "+bot.district,transform.position+Vector3.up*2.5f);
+            badge=Label("",transform.position+Vector3.up*2.5f);
             badge.transform.SetParent(transform,true);
             var back=WeaponVisuals.Box(badge.transform,Vector3.down*.23f,new Vector3(1.2f,.09f,.04f),Color.black);
             fill=WeaponVisuals.Box(back,Vector3.back*.6f,Vector3.one,new Color(.38f,.86f,.4f));
@@ -29,11 +33,21 @@ namespace SOTR
             badge.gameObject.SetActive(bot.IsAlive);
             if(!bot.IsAlive || !Camera.main) return;
             badge.transform.rotation=Camera.main.transform.rotation;
-            badge.text=$"D{bot.district}   {bot.CurrentTacticalStatusText}";
+            fill.parent.gameObject.SetActive(showHealthBar);
+            badge.text = showNameLabel ? $"District {bot.district}" : "";
+            if (showAiStateText) badge.text += (showNameLabel ? "   " : "") + EnglishStatus();
             float hp=(float)bot.Stats.Health/bot.Stats.HealthLimit;
             fill.localScale=new Vector3(hp,0.8f,1);
             fill.localPosition=new Vector3((hp-1)*.5f,0,-.6f);
         }
+        private string EnglishStatus()
+        {
+            if (bot.IsRolling) return "Dodging";
+            if (bot.IsUsingMedicine) return "Healing";
+            if (bot.HasLineOfSight) return "Enemy spotted";
+            return bot.Velocity.sqrMagnitude > .1f ? "Moving" : "Watching";
+        }
+
         private void Damage(int amount)
         {
             var label=Label("-"+amount,transform.position+Vector3.up*2f);

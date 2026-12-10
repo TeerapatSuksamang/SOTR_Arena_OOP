@@ -15,7 +15,9 @@ namespace SOTR
         private bool attack,aim,sprint,roll,heal,opening=true,hasHidePoint;
         private readonly Collider[] neighbors=new Collider[96];
         private readonly System.Collections.Generic.HashSet<BallisticProjectile> assessed=new System.Collections.Generic.HashSet<BallisticProjectile>();
-        private float nextCoverScan;
+        private float nextCoverScan, lastCombat, retreatReady;
+        private bool wounded, hunting;
+        private Vector3 InsideZone(Vector3 point) => MatchManager.Instance.ClampPosition(point, .88f);
         [Header("Combat fairness")]
         [SerializeField] private Vector2 attackPauseSeconds=new Vector2(1.15f,1.95f);
         [SerializeField, Min(0)] private float careerScatter=1.2f, balancedScatter=1.7f, timidScatter=2.2f;
@@ -44,24 +46,44 @@ namespace SOTR
             opening=true;
             hasHidePoint=false;
             assessed.Clear();
+            lastCombat = retreatReady = 0f;
+            wounded = hunting = false;
             status="";
             nextScan=evadeAt=avoidUntil=searchUntil=hideUntil=backstepUntil=nextCoverScan=0f;
             phase=Random.Range(0f,6.28f);
             waypointUntil=Time.time+22f;
-            waypoint=transform.position.normalized*(Career?10f:Timid?70f:Random.Range(24f,34f));
-            waypoint.y=0;
+            var match = MatchManager.Instance;
+            var center = match ? match.ArenaCenter : Vector3.zero;
+            center.y = transform.position.y;
+            waypoint = center + (transform.position - center).normalized * (Career ? 10f : Timid ? 70f : Random.Range(24f,34f));
+            if (match) waypoint = InsideZone(waypoint);
         }
 
         private void OnHurt(int amount)
         {
-            if(!Timid) return;
-            opening=false;
-            hideUntil=Time.time+7f;
-            hasHidePoint=false;
+            if (MatchManager.Instance) lastCombat = MatchManager.Instance.PlaySeconds;
+            wounded = true;
+            opening = false;
+        }
+
+        private TributeCharacter NearestOpponent(MatchManager match)
+        {
+            TributeCharacter nearest = null;
+            float best = float.PositiveInfinity;
+            foreach (var other in match.tributes)
+            {
+                if (!other || other == this || !other.IsAlive || !other.isActiveAndEnabled) continue;
+                float distance = (other.transform.position - transform.position).sqrMagnitude;
+                if (distance >= best) continue;
+                best = distance;
+                nearest = other;
+            }
+            return nearest;
         }
 
         protected override float AttackHesitation()
         {
+            lastCombat = MatchManager.Instance.PlaySeconds;
             if(Random.value<0.35f) backstepUntil=Time.time+Random.Range(0.22f,0.5f);
             return Random.Range(Mathf.Max(0,attackPauseSeconds.x),Mathf.Max(attackPauseSeconds.x,attackPauseSeconds.y));
         }
@@ -81,6 +103,7 @@ namespace SOTR
         private void Observe()
         {
             if(enemy && !Visible(enemy)) enemy=null;
+            if (loot && !loot.isActiveAndEnabled) loot = null;
             if(Time.time>=nextScan)
             {
                 nextScan=Time.time+0.18f;
@@ -105,40 +128,89 @@ namespace SOTR
         private void Update()
         {
             var match=MatchManager.Instance;
-            if(!IsAlive || !match || match.CountingDown || match.Finished) return;
+            if(!IsAlive || !match || !match.AcceptsInput) return;
             Observe();
             attack=aim=sprint=roll=heal=false;
             movement=Vector3.zero;
             facing=transform.forward;
-            if((Stats.Health<45 && Balanced) || (Timid && enemy && !(enemy.Inventory.ActiveWeapon is UnarmedFist)))
+            Vector3 inward = match.Inward(transform.position);
+            bool converge = inward.magnitude > match.CurrentSafeRadius * .92f;
+            hunting = match.Alive <= 6 || match.PlaySeconds - lastCombat >= 8f || Time.time < retreatReady;
+            if (state == Flee && (Medkits == 0 || Time.time >= hideUntil || converge || hunting))
             {
-                state=Flee;
-                if(enemy) hideUntil=Time.time+4f;
+                state = Combat;
+                opening = false;
+                hunting = true;
+                retreatReady = Time.time + 8f;
+                avoidUntil = 0f;
             }
-            else if(Career && Stats.Health<=38 && state==Combat)
-                state=Random.value<MatchManager.Config.careerBerserkChance?Rush:Flee;
-            else if(state==Flee && Stats.Health>=45 && Time.time>=hideUntil) state=Combat;
-
-            if((enemy && state==Flee) || Time.time<hideUntil || (!enemy && state==Flee && Medkits>0 && Stats.Health<Stats.HealthLimit))
-                Retreat();
-            else if(enemy && (!opening || Range<4f) && (!Balanced || Range<=9f) && (!Timid || Range<=3f))
+            bool threatened = (Balanced && Stats.Health < 45) ||
+                (Timid && (wounded || (enemy && !(enemy.Inventory.ActiveWeapon is UnarmedFist)))) ||
+                (Career && Stats.Health <= 38);
+            wounded = false;
+            if (!converge && !hunting && state == Combat && threatened && Time.time >= retreatReady)
             {
-                facing=Toward;
+                if (Medkits == 0 || (Career && Random.value < MatchManager.Config.careerBerserkChance))
+                    state = Rush;
+                else
+                {
+                    state = Flee;
+                    hasHidePoint = false;
+                    hideUntil = Time.time + 3.5f;
+                }
+            }
+
+            if (converge)
+            {
+                opening = false;
+                movement = inward.normalized;
+                sprint = true;
+            }
+            else if (hunting)
+            {
+                opening = false;
+                var nearest = NearestOpponent(match);
+                if (nearest && Visible(nearest))
+                {
+                    enemy = nearest;
+                    facing = Toward;
+                    state.Plan(this);
+                }
+                else if (nearest)
+                {
+                    movement = InsideZone(nearest.transform.position) - transform.position;
+                    sprint = true;
+                }
+            }
+            else if (state == Flee) Retreat();
+            else if (enemy && (!opening || Range < 4f) &&
+                (Medkits == 0 || state == Rush || ((!Balanced || Range <= 9f) && (!Timid || Range <= 3f))))
+            {
+                facing = Toward;
                 state.Plan(this);
             }
             else Patrol();
 
-            if(attack && Time.time<AttackReadyAt) attack=false;
-            if(enemy && Time.time<backstepUntil && !heal) movement=-Toward*0.55f;
-            TryProjectileDodge();
-            if(Time.time<evadeAt) roll=false;
-            bool wasRolling=IsRolling;
-            TickCharacter(Steer(movement),facing,sprint,roll,attack,heal,Time.deltaTime,aim);
+            if (attack && Time.time < AttackReadyAt) attack = false;
+            if (!converge)
+            {
+                if (enemy && Time.time < backstepUntil && !heal && !hunting && Medkits > 0) movement = -Toward * .55f;
+                TryProjectileDodge();
+            }
+            if (Time.time < evadeAt) roll = false;
+            bool wasRolling = IsRolling;
+            Vector3 direction = Steer(movement);
+            if (converge && Vector3.Dot(direction, inward) <= 0f)
+                direction = (Vector3.ProjectOnPlane(direction, inward) + inward.normalized * .5f).normalized;
+            if (direction.sqrMagnitude > 0f)
+                direction = (InsideZone(transform.position + direction * 3f) - transform.position).normalized;
+            TickCharacter(direction,facing,sprint,roll,attack,heal,Time.deltaTime,aim);
             if(!wasRolling && IsRolling) evadeAt=Time.time+5f;
         }
 
         private void Patrol()
         {
+            waypoint = InsideZone(waypoint);
             if(opening && (Vector3.Distance(transform.position,waypoint)<3f || Time.time>=waypointUntil)) opening=false;
             if(opening && (Career || Timid) && (Time.time>=searchUntil || Timid))
             {
@@ -150,7 +222,7 @@ namespace SOTR
             if(!enemy && Time.time<searchUntil && !Timid)
             {
                 status="ตรวจสอบจุดที่เห็นล่าสุด";
-                if(Vector3.Distance(transform.position,lastSeen)>1.3f) movement=(lastSeen-transform.position).normalized;
+                if(Vector3.Distance(transform.position,lastSeen)>1.3f) movement=(InsideZone(lastSeen)-transform.position).normalized;
                 return;
             }
             if(loot && Perceives(loot.transform.position,loot.transform,16f,67.5f,3f))
@@ -163,7 +235,7 @@ namespace SOTR
             if(!opening && (Time.time>=waypointUntil || Vector3.Distance(transform.position,waypoint)<2f))
             {
                 float angle=transform.eulerAngles.y+Random.Range(-110f,110f);
-                waypoint=Vector3.ClampMagnitude(transform.position+Quaternion.Euler(0,angle,0)*Vector3.forward*Random.Range(8f,20f),106f);
+                waypoint=InsideZone(transform.position+Quaternion.Euler(0,angle,0)*Vector3.forward*Random.Range(8f,20f));
                 waypointUntil=Time.time+8f;
             }
             status="ลาดตระเวน";
@@ -191,6 +263,7 @@ namespace SOTR
             float score=float.NegativeInfinity;
             foreach(var item in PickupItemBase.Available)
             {
+                if (InsideZone(item.transform.position) != item.transform.position) continue;
                 if(!Perceives(item.transform.position,item.transform,16f,67.5f,3f)) continue;
                 float value;
                 if(item is SupplyPickup supply)
@@ -225,11 +298,12 @@ namespace SOTR
         {
             if(Inventory.ActiveWeapon is BowWeapon && Inventory.Arrows==0) Inventory.Select(1-Inventory.ActiveSlot);
             var weapon=Inventory.ActiveWeapon;
-            if(loot && !berserk && (weapon is UnarmedFist && Range>1.6f || !Career && Range>11f)) {Loot();return;}
+            if(!hunting && loot && !berserk && (weapon is UnarmedFist && Range>1.6f || !Career && Range>11f)) {Loot();return;}
             float reach=weapon.Config?weapon.Config.MeleeRange:1.65f;
             aim=weapon.CanAim(Inventory) && (weapon is BowWeapon || Range>3.5f);
             float ideal=aim?(weapon is BowWeapon?15f:6f):reach*0.75f;
-            movement=Toward*Mathf.Clamp((Range-ideal)*0.85f,-1,1)+Side*Beat*(aim?0.75f:0.44f);
+            float advance = Mathf.Clamp((Range - ideal) * .85f, Medkits == 0 || hunting ? 0f : -1f, 1f);
+            movement = Toward * advance + Side * Beat * (aim ? .75f : .44f);
             sprint=berserk || Range>ideal+3;
             roll=berserk && Range>2 && Range<6 && Time.time>=evadeAt;
             if(roll) movement=(Toward+Side*(Beat>=0?0.7f:-0.7f)).normalized;
@@ -249,16 +323,17 @@ namespace SOTR
         }
         public void Retreat()
         {
+            if (Medkits == 0 || Time.time >= hideUntil) return;
             status="วิ่งหนีตั้งหลัก!";
+            if (hasHidePoint) hidePoint = InsideZone(hidePoint);
             opening=false;
-            bool settled=Time.time>=hideUntil || (hasHidePoint && Vector3.Distance(transform.position,hidePoint)<1.8f);
+            bool settled=!hasHidePoint || (hasHidePoint && Vector3.Distance(transform.position,hidePoint)<1.8f);
             if(!enemy && settled && Medkits>0 && Stats.Health<Stats.HealthLimit &&
                 (searchUntil<=Time.time || Vector3.Distance(transform.position,lastSeen)>8.5f))
             {
                 heal=true;
                 return;
             }
-            if(!enemy && loot is SupplyPickup supply && !supply.IsArrows && Medkits==0){Loot();return;}
             Vector3 threat=enemy?lastSeen:searchUntil>Time.time?lastSeen:Vector3.zero;
             if(Time.time>=nextCoverScan && (!hasHidePoint || (enemy && Vector3.Distance(transform.position,hidePoint)<2f)))
             {
@@ -274,7 +349,7 @@ namespace SOTR
                     Vector3 away=Vector3.ProjectOnPlane(bounds.center-threat,Vector3.up).normalized;
                     Vector3 point=bounds.center+away*(Mathf.Max(bounds.extents.x,bounds.extents.z)+1.3f);
                     point.y=transform.position.y;
-                    if(point.magnitude>111f || !c.Raycast(new Ray(threat+Vector3.up*1.5f,(point+Vector3.up-threat-Vector3.up*1.5f).normalized),out _,Vector3.Distance(threat,point))) continue;
+                    if(InsideZone(point) != point || !c.Raycast(new Ray(threat+Vector3.up*1.5f,(point+Vector3.up-threat-Vector3.up*1.5f).normalized),out _,Vector3.Distance(threat,point))) continue;
                     float distance=Vector3.Distance(transform.position,point);
                     if(distance<best){best=distance;hidePoint=point;hasHidePoint=true;}
                 }

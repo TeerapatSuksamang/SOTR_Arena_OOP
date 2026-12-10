@@ -14,13 +14,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SOTR.WeaponConfigSO
   kind: 1
   defaultsFor: 1
-  meleeRange: 9
-  meleeDamage: 25
+  meleeRange: 5
+  meleeDamage: 15
   cooldown: 0.6
-  projectileDamage: 0
-  launchSpeed: 0
+  projectileDamage: 10
+  launchSpeed: 20
   visualPrefab: {fileID: 1401713060873503980, guid: 72fc84d4624f140498736783e8007a55, type: 3}
   gripPositionOffset: {x: 0, y: 0, z: 0}
   gripRotationOffset: {x: 0, y: 0, z: 0}
   gripScale: {x: 1, y: 1, z: 1}
   useLeftHandSocket: 0
+  bowGripEuler: {x: 0, y: 180, z: 0}
+  tridentGripEuler: {x: 80, y: 0, z: 0}
+  tridentGripTranslation: {x: 0, y: -0.04, z: 0.12}
+  thrustReach: 0.6
+  muzzleLocalOffset: {x: 0, y: 0, z: 0.32}
+  bowAimTorsoYawOffset: 65
+  bowHoldNormalizedTime: 0.65
+  bowCycleSeconds: 1
+  drawSpeed: 1
+  reverseSpeed: 1.2
+  releaseSpeed: 1.4
+  bowModelClip: {fileID: 0}
+  tridentShaftAxis: {x: 0, y: 1, z: 0}

@@ -12,20 +12,35 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fec22a5dae13d754cbb51b9aeead294c, type: 3}
   m_Name: Arena Sound Bank
   m_EditorClassIdentifier: Assembly-CSharp::SOTR.SoundBankSO
-  footsteps: {fileID: 0}
-  jump: {fileID: 0}
-  dodgeRoll: {fileID: 0}
-  punch: {fileID: 0}
-  daggerSlash: {fileID: 0}
-  tridentThrust: {fileID: 0}
-  axeSwing: {fileID: 0}
-  axeThrow: {fileID: 0}
-  bowShoot: {fileID: 0}
-  hitConfirm: {fileID: 0}
-  playerHurt: {fileID: 0}
-  pickup: {fileID: 0}
-  drop: {fileID: 0}
-  healTick: {fileID: 0}
-  healComplete: {fileID: 0}
-  capitolCannon: {fileID: 0}
-  victoryFanfare: {fileID: 0}
+  meleeSwingClip: {fileID: 8300000, guid: 2320ec8ee7a728541bf5a90fdd6cf362, type: 3}
+  meleeSwingVolume: 1
+  meleeHitClip: {fileID: 8300000, guid: da8e513696cd0ab4caa8ca51b0441230, type: 3}
+  meleeHitVolume: 1
+  axeThrowClip: {fileID: 8300000, guid: 32fe4fcbbba50734e85ded821d6f7b3b, type: 3}
+  axeThrowVolume: 1
+  bowDrawClip: {fileID: 8300000, guid: 749789ecfae807a489bc7f14e80a149d, type: 3}
+  bowDrawVolume: 1
+  bowReleaseClip: {fileID: 8300000, guid: 573a6e102e11b3c498dee3ea71a80f45, type: 3}
+  bowReleaseVolume: 1
+  itemPickupClip: {fileID: 8300000, guid: bb664d6e8c07c6749aae7134f651b1d3, type: 3}
+  itemPickupVolume: 1
+  medkitHealClip: {fileID: 8300000, guid: 99c2c5a96263b0247a5cfc9739f18ca3, type: 3}
+  medkitHealVolume: 1
+  countdownTickClip: {fileID: 8300000, guid: e6c7dfd99dad10442bf00e367d87a765, type: 3}
+  countdownTickVolume: 1
+  matchStartHornClip: {fileID: 8300000, guid: 3418645248a4fb24d8ed8d6fe196bb5f, type: 3}
+  matchStartHornVolume: 1
+  tributeCannonClip: {fileID: 8300000, guid: 588d83019fd68514f94444ef741f6716, type: 3}
+  tributeCannonVolume: 1
+  footsteps: {fileID: 8300000, guid: 6c21b93e70d44c646ac0161d52781cce, type: 3}
+  jump: {fileID: 8300000, guid: 495d20acbde623b48b67cceaf4b67ce0, type: 3}
+  dodgeRoll: {fileID: 8300000, guid: 495d20acbde623b48b67cceaf4b67ce0, type: 3}
+  punch: {fileID: 8300000, guid: 0d4f049cd5c3c9e43bf72acaf78afde2, type: 3}
+  daggerSlash: {fileID: 8300000, guid: 94e67d20412a77c45b254cf6a912cca2, type: 3}
+  tridentThrust: {fileID: 8300000, guid: 03f5f460aab7b6d4f94f5d4d6c0e1ecd, type: 3}
+  axeSwing: {fileID: 8300000, guid: 2bbaa4ccd796444439bf991c823143a0, type: 3}
+  hitConfirm: {fileID: 8300000, guid: da8e513696cd0ab4caa8ca51b0441230, type: 3}
+  playerHurt: {fileID: 8300000, guid: 11e77c4be83461c439e2ab0786ba163c, type: 3}
+  drop: {fileID: 8300000, guid: 761ee967c0b78bd418b396f12b733adb, type: 3}
+  healTick: {fileID: 8300000, guid: 8334de4faeeec9d4799ffb8417b7807c, type: 3}
+  victoryFanfare: {fileID: 8300000, guid: 3a875e4c204455e40a15810abc29a333, type: 3}

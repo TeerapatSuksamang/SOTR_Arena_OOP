@@ -6,8 +6,10 @@ namespace SOTR
         public SoundBankSO bank;
         private static SpatialAudioManager instance;
         private readonly AudioSource[] voices = new AudioSource[32];
-        private readonly AudioClip[] generated = new AudioClip[17];
+        private readonly AudioClip[] generated = new AudioClip[System.Enum.GetValues(typeof(SoundCue)).Length];
         private int cursor;
+        private const int GlobalVoices = 8;
+        private int globalCursor;
         public bool Muted { get; private set; }
         private void Awake()
         {
@@ -39,12 +41,16 @@ namespace SOTR
         {
             AudioClip clip=bank!=null ? bank.Get(cue) : null;
             if(!clip) clip=generated[(int)cue] ?? (generated[(int)cue]=ProceduralAudioGenerator.Generate(cue));
-            var voice=voices[cursor++ % voices.Length];
+            bool global = cue == SoundCue.CapitolCannon || cue == SoundCue.CountdownTick ||
+                cue == SoundCue.MatchStartHorn || cue == SoundCue.VictoryFanfare;
+            int index = global ? globalCursor++ % GlobalVoices :
+                GlobalVoices + cursor++ % (voices.Length - GlobalVoices);
+            var voice = voices[index];
+            voice.spatialBlend = global ? 0f : 1f;
             voice.Stop();
             voice.transform.position=position;
             voice.clip=clip;
-            voice.minDistance=cue==SoundCue.CapitolCannon ? 35f : 3f;
-            voice.volume=cue==SoundCue.Footsteps ? 0.24f : 0.85f;
+            voice.volume = (cue == SoundCue.Footsteps ? .24f : .85f) * (bank ? bank.Volume(cue) : 1f);
             voice.Play();
         }
         private void OnDestroy()

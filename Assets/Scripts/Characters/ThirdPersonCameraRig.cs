@@ -9,7 +9,71 @@ namespace SOTR
         [SerializeField, Min(0.01f)] private float degreesPerPixel = 0.12f;
         private float yaw, pitch = 10f;
         private Camera view;
-        private float baseFov;
+        [Header("Normal framing")]
+        [SerializeField] private Vector3 normalShoulderOffset = new Vector3(.68f, .12f, 0f);
+        [SerializeField, Min(.1f)] private float normalDistance = 3.35f;
+        [SerializeField, Range(15, 110)] private float normalFov = 63f;
+        [Header("Aim framing")]
+        [SerializeField] private Vector3 aimShoulderOffset = new Vector3(.56f, .08f, 0f);
+        [SerializeField, Min(.1f)] private float aimDistance = 2.1f;
+        [SerializeField, Range(15, 110)] private float aimFov = 45f;
+        [SerializeField, Min(.01f)] private float aimZoomLerpSpeed = 10f;
+        [Header("Scenic menu")]
+        [SerializeField] private Transform menuCameraAnchor;
+        [SerializeField, Min(1)] private float menuFarClip = 2500f;
+        [SerializeField, Min(0)] private float menuTerrainDetailDistance = 250f;
+        [SerializeField, Min(0)] private float menuTerrainTreeDistance = 1000f;
+        private float zoom, oldFarClip, oldDetail, oldTrees, oldFov;
+        private bool scenic, oldFog;
+        private Terrain scenicTerrain;
+        public Transform MenuCameraAnchor { get => menuCameraAnchor; set => menuCameraAnchor = value; }
+        public float Sensitivity { get => degreesPerPixel; set => degreesPerPixel = Mathf.Max(.01f, value); }
+
+        public void SetScenicView(bool active)
+        {
+            if (scenic == active) return;
+            scenic = active;
+            if (active)
+            {
+                oldFog = RenderSettings.fog;
+                oldFarClip = view.farClipPlane;
+                oldFov = view.fieldOfView;
+                scenicTerrain = Terrain.activeTerrain;
+                if (scenicTerrain)
+                {
+                    oldDetail = scenicTerrain.detailObjectDistance;
+                    oldTrees = scenicTerrain.treeDistance;
+                    scenicTerrain.detailObjectDistance = menuTerrainDetailDistance;
+                    scenicTerrain.treeDistance = menuTerrainTreeDistance;
+                }
+                RenderSettings.fog = false;
+                view.farClipPlane = menuFarClip;
+                view.fieldOfView = normalFov;
+                HoldMenuView();
+                return;
+            }
+            RenderSettings.fog = oldFog;
+            if (view)
+            {
+                view.farClipPlane = oldFarClip;
+                view.fieldOfView = oldFov;
+            }
+            if (scenicTerrain)
+            {
+                scenicTerrain.detailObjectDistance = oldDetail;
+                scenicTerrain.treeDistance = oldTrees;
+                scenicTerrain = null;
+            }
+        }
+
+        private void HoldMenuView()
+        {
+            if (menuCameraAnchor)
+                transform.SetPositionAndRotation(menuCameraAnchor.position, menuCameraAnchor.rotation);
+        }
+
+        private void OnDisable() => SetScenicView(false);
+
         private bool aiming;
         [Header("Melee strike camera")]
         [SerializeField, Min(0.01f)] private float meleeYawBlendTime=0.12f;
@@ -33,6 +97,8 @@ namespace SOTR
             target = subject;
             alignTime=0f;
             yaw = target.eulerAngles.y;
+            zoom = 0f;
+            if (view && !scenic) view.fieldOfView = normalFov;
             PlaceCamera();
         }
 
@@ -46,18 +112,20 @@ namespace SOTR
         private void Awake()
         {
             view = GetComponent<Camera>();
-            baseFov = view.fieldOfView;
             if (target != null) Follow(target);
         }
 
         private void LateUpdate()
         {
+            if (scenic) { HoldMenuView(); return; }
+            if (MatchManager.Instance && MatchManager.Instance.State == MatchState.Paused) return;
             if(alignTime>0f)
             {
                 yaw=Mathf.LerpAngle(yaw,strikeYaw,Mathf.Clamp01(Time.deltaTime/alignTime));
                 alignTime-=Time.deltaTime;
             }
-            view.fieldOfView = Mathf.MoveTowards(view.fieldOfView, aiming ? baseFov * 0.85f : baseFov, 65f * Time.deltaTime);
+            zoom = Mathf.Lerp(zoom, aiming ? 1f : 0f, 1f - Mathf.Exp(-aimZoomLerpSpeed * Time.deltaTime));
+            view.fieldOfView = Mathf.Lerp(normalFov, aimFov, zoom);
             PlaceCamera();
         }
 
@@ -66,9 +134,10 @@ namespace SOTR
             if (target == null) return;
             Vector3 pivot = target.position + Vector3.up * 1.52f;
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-            Vector3 offset = rotation * new Vector3(0.68f, 0.12f, -3.35f);
+            Vector3 shoulder = Vector3.Lerp(normalShoulderOffset, aimShoulderOffset, zoom);
+            Vector3 offset = rotation * (shoulder + Vector3.back * Mathf.Lerp(normalDistance, aimDistance, zoom));
             float distance = offset.magnitude;
-            Vector3 direction = offset / distance;
+            Vector3 direction = offset.normalized;
             if (Physics.SphereCast(pivot, 0.15f, direction, out RaycastHit hit, distance,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(target))
                 distance = Mathf.Max(0f, hit.distance - 0.04f);

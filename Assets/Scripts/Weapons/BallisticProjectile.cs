@@ -7,14 +7,16 @@ namespace SOTR
         public static readonly System.Collections.Generic.HashSet<BallisticProjectile> Flying = new System.Collections.Generic.HashSet<BallisticProjectile>();
         private void OnEnable() => Flying.Add(this);
         private void OnDisable() => Flying.Remove(this);
+
         public bool Threatens(TributeCharacter target)
         {
-            if(owner==target) return false;
-            Vector3 center=target.transform.position+Vector3.up;
-            for(int i=1;i<=6;i++)
-                if((path.Position(age+i*0.07f)-center).sqrMagnitude<1.4f) return true;
+            if (owner == target) return false;
+            Vector3 center = target.transform.position + Vector3.up;
+            for (int i = 1; i <= 6; i++)
+                if ((path.Position(age + i * 0.07f) - center).sqrMagnitude < 1.4f) return true;
             return false;
         }
+
         private TributeCharacter owner;
         private WeaponConfigSO config;
         private BallisticPath path;
@@ -31,10 +33,17 @@ namespace SOTR
             projectile.config = weapon;
             if (weapon.Kind == WeaponKind.Axe) WeaponVisuals.Make(root.transform, weapon);
             else WeaponVisuals.Arrow(root.transform);
+
+            var spawner = MatchManager.Instance ? MatchManager.Instance.GetComponent<ArenaLootSpawner>() : null;
+            float projScale = weapon.Kind == WeaponKind.Axe
+                ? (spawner ? spawner.ThrownAxeScale : 1.25f)
+                : (spawner ? spawner.ShotArrowScale : 1.75f);
+            root.transform.localScale = Vector3.one * projScale;
         }
 
         private void Update()
         {
+            if (MatchManager.Instance && !MatchManager.Instance.IsPlaying) return;
             float until = age + Time.deltaTime;
             while (age < until)
             {
@@ -63,7 +72,7 @@ namespace SOTR
             if (target != null)
             {
                 // TributeCharacter owns its i-frames. Contact still spends the projectile.
-                if(owner!=null) owner.DealHit(target,config.ProjectileDamage);
+                if (owner != null) owner.DealHit(target, config.ProjectileDamage);
                 else target.TakeDamage(config.ProjectileDamage);
             }
             else if (config.Kind == WeaponKind.Axe)

@@ -14,6 +14,7 @@ namespace SOTR
         private TrajectoryPreviewRenderer preview;
 
         public bool IsAiming {get; private set;}
+        public ThirdPersonCameraRig CameraRig => cameraRig;
         public void SetCamera(ThirdPersonCameraRig rig) => cameraRig = rig;
 
         public override void ResetRound(Pose start,int hp,float stamina)
@@ -27,16 +28,18 @@ namespace SOTR
 
         private void Update()
         {
+            var match = MatchManager.Instance;
+            if (match && !match.CountingDown && !match.AcceptsInput) return;
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
             bool click = mouse != null && mouse.leftButton.wasPressedThisFrame;
             bool locked = Cursor.lockState == CursorLockMode.Locked;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            if (!match && keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
             {
                 ReleasePointer();
                 locked = false;
             }
-            else if (click && !locked && Application.isFocused && !GameHUDController.PointerOnButtons(mouse.position.ReadValue()))
+            else if (click && !locked && Application.isFocused)
             {
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;

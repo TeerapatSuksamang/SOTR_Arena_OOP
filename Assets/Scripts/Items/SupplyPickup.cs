@@ -7,6 +7,17 @@ namespace SOTR
         [SerializeField] private bool arrowPack = true;
         [SerializeField, Min(1)] private int quantity = 6;
 
+        private bool placedArrows;
+        private int placedQuantity;
+
+        protected override void CacheContents()
+        {
+            placedArrows = arrowPack;
+            placedQuantity = quantity;
+        }
+
+        protected override void RestoreContents() => Configure(placedArrows, placedQuantity);
+
         public void Configure(bool arrows, int count)
         {
             arrowPack = arrows;

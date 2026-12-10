@@ -19,15 +19,20 @@ namespace SOTR
         protected virtual float AttackHesitation() => 0f;
         protected float AttackReadyAt => attackReadyAt;
         private float nextStep;
+        private bool drawingBow;
         public Vector3 Velocity => motor.velocity;
         public float MedicineDuration => MatchManager.Config?.healSeconds ?? 2f;
         public float MedicineProgress => IsUsingMedicine ? 1f - medicineTime / MedicineDuration : 0f;
         public float LastHitTime { get; private set; } = -10f;
         public event System.Action<int> Hurt;
-        public void DealHit(IDamageable target,int amount)
+        public void DealHit(IDamageable target,int amount, bool melee = false)
         {
             if(target==null || !target.IsAlive || (target is TributeCharacter c && c.IsRolling)) return;
+            var match = MatchManager.Instance;
+            if (amount <= 0 || (match && !match.IsPlaying)) return;
+            if (target is TributeCharacter victim && match) match.RecordHit(this, victim, amount);
             target.TakeDamage(amount);
+            if (melee && target is Component body) SpatialAudioManager.Play(SoundCue.MeleeHit, body.transform.position);
             LastHitTime=Time.time;
             if(this is PlayerTribute) SpatialAudioManager.Play(SoundCue.HitConfirm,transform.position);
         }
@@ -55,6 +60,7 @@ namespace SOTR
             motor.enabled=true;
             verticalSpeed=rollTime=rollReadyAt=attackReadyAt=medicineTime=nextStep=0f;
             LastHitTime=-10f;
+            drawingBow=false;
             Stats.Initialize(hp,stamina);
             Inventory.ResetRound(startingMedkits);
             visuals?.ResetRound();
@@ -62,7 +68,7 @@ namespace SOTR
 
         public void TakeDamage(int amount)
         {
-            if (amount <= 0 || !IsAlive || IsRolling) return;
+            if (amount <= 0 || !IsAlive || IsRolling || (MatchManager.Instance && !MatchManager.Instance.IsPlaying)) return;
             Hurt?.Invoke(Mathf.Min(amount,Stats.Health));
             SpatialAudioManager.Play(SoundCue.PlayerHurt,transform.position);
             Stats.Damage(amount);
@@ -79,7 +85,8 @@ namespace SOTR
         protected void TickCharacter(Vector3 move, Vector3 facing, bool sprintHeld, bool jumpPressed,
             bool attackPressed, bool medicinePressed, float dt, bool aiming = false)
         {
-            if (!IsAlive) return;
+            var match = MatchManager.Instance;
+            if (!IsAlive || (match && !match.IsPlaying)) return;
             move = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(move, Vector3.up), 1f);
             bool moving = move.sqrMagnitude > 0.001f;
             bool grounded = motor.isGrounded;
@@ -132,14 +139,29 @@ namespace SOTR
             if (grounded && jumpPressed && !rollRequested && !rolling && !healing)
                 { verticalSpeed = Mathf.Sqrt(-2f * Gravity * 1.45f); SpatialAudioManager.Play(SoundCue.Jump,transform.position); }
             verticalSpeed += Gravity * dt;
+            if (match)
+            {
+                displacement += match.ZonePull(transform.position, dt);
+                displacement = match.ClampPosition(transform.position + displacement) - transform.position;
+            }
             CollisionFlags collision = motor.Move(displacement + Vector3.up * (verticalSpeed * dt));
+            // A glancing collision can slide the controller beyond the requested endpoint.
+            if (match)
+            {
+                Vector3 correction = match.ClampPosition(transform.position) - transform.position;
+                if (correction.sqrMagnitude > .000001f) motor.Move(correction);
+            }
             if ((collision & CollisionFlags.Above) != 0 && verticalSpeed > 0f) verticalSpeed = 0f;
             if (grounded && moving && !rolling && Time.time >= nextStep) { nextStep=Time.time+(sprint?0.32f:0.48f); SpatialAudioManager.Play(SoundCue.Footsteps,transform.position); }
+            bool draw = aiming && !rolling && weapon is BowWeapon;
+            if (draw && !drawingBow) SpatialAudioManager.Play(SoundCue.BowDraw, transform.position);
+            drawingBow = draw;
             visuals?.SetActionPose(!motor.isGrounded,verticalSpeed,rolling,aiming ? weapon : null,facing,healing);
             visuals?.Pose(grounded && !rolling ? move.magnitude * speed : 0f, rollProgress, dt);
             if (!rolling && attackPressed && Time.time >= attackReadyAt && weapon.Attack(this, facing, aiming))
                 {
                 visuals?.Attack(weapon,aiming);
+                drawingBow = false;
                 attackReadyAt = Time.time + weapon.Cooldown + AttackHesitation();
                 var cue = weapon is AxeWeapon ? (aiming ? SoundCue.AxeThrow : SoundCue.AxeSwing) :
                     weapon is BowWeapon ? SoundCue.BowShoot : weapon is DaggerWeapon ? SoundCue.DaggerSlash :
@@ -179,7 +201,7 @@ namespace SOTR
             if(locked)
             {
                 // FindLock has already confirmed this collider in the melee overlap and checked both sight lines.
-                DealHit(locked.GetComponentInParent<IDamageable>(),damage);
+                DealHit(locked.GetComponentInParent<IDamageable>(),damage,true);
                 return;
             }
             facing = Vector3.ProjectOnPlane(facing, Vector3.up).normalized;
@@ -202,7 +224,7 @@ namespace SOTR
                 best = distance;
                 nearest = target;
             }
-            DealHit(nearest,damage);
+            DealHit(nearest,damage,true);
         }
     }
 }

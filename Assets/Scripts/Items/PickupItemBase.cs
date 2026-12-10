@@ -8,7 +8,28 @@ namespace SOTR
         public static readonly System.Collections.Generic.HashSet<PickupItemBase> Available = new System.Collections.Generic.HashSet<PickupItemBase>();
         private void OnEnable() => Available.Add(this);
         private void OnDisable() => Available.Remove(this);
+        [Header("Scene placement")]
+        [SerializeField] private bool isManualScenePickup;
+        [SerializeField] private bool snapManualPickupToGround = false;
+        public bool IsManualScenePickup => isManualScenePickup;
         public bool IsRoundLoot {get; internal set;}
+        private Pose placedPose;
+        protected abstract void CacheContents();
+        protected abstract void RestoreContents();
+
+        public void MarkAsManual() => isManualScenePickup = true;
+
+        internal void RestorePlacement()
+        {
+            if (!isManualScenePickup) return;
+            // Activate first so an initially inactive instance receives Awake before restoration.
+            gameObject.SetActive(true);
+            if (!gameObject.activeInHierarchy) return;
+            collected = false;
+            RestoreContents();
+            transform.SetPositionAndRotation(placedPose.position, placedPose.rotation);
+            if (snapManualPickupToGround) ArenaLootSpawner.PlacePickup(this, placedPose.position);
+        }
         public const float Reach = 2f;
         private bool collected;
         private float surfaceHeight;
@@ -31,6 +52,13 @@ namespace SOTR
 
         protected virtual void Awake()
         {
+            if (isManualScenePickup)
+            {
+                placedPose = new Pose(transform.position, transform.rotation);
+                CacheContents();
+                var preview = transform.Find("Placement Preview");
+                if (preview) preview.gameObject.SetActive(false);
+            }
             SphereCollider trigger = GetComponent<SphereCollider>();
             trigger.isTrigger = true;
             trigger.radius = 0.35f;
@@ -38,7 +66,7 @@ namespace SOTR
 
         public bool CanInteract(TributeCharacter tribute)
         {
-            return !collected && isActiveAndEnabled && tribute != null && tribute.IsAlive &&
+            return (!MatchManager.Instance || MatchManager.Instance.IsPlaying) && !collected && isActiveAndEnabled && tribute != null && tribute.IsAlive &&
                 (tribute.transform.position - transform.position).sqrMagnitude <= Reach * Reach;
         }
 
@@ -48,7 +76,7 @@ namespace SOTR
             collected = true;
             SpatialAudioManager.Play(SoundCue.Pickup,transform.position);
             gameObject.SetActive(false);
-            Destroy(gameObject);
+            if (!isManualScenePickup) Destroy(gameObject);
         }
 
         protected abstract bool Collect(TributeInventory inventory);
