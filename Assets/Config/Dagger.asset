@@ -19,4 +19,8 @@ MonoBehaviour:
   cooldown: 0.3
   projectileDamage: 0
   launchSpeed: 0
-  visualPrefab: {fileID: 0}
+  visualPrefab: {fileID: 4489677676252728369, guid: 39ec6af3eb8c70848b3da75dbf39628f, type: 3}
+  gripPositionOffset: {x: 0, y: 0, z: 0}
+  gripRotationOffset: {x: 0, y: 0, z: 0}
+  gripScale: {x: 1, y: 1, z: 1}
+  useLeftHandSocket: 0

@@ -16,6 +16,9 @@ namespace SOTR
         private readonly Collider[] neighbors=new Collider[96];
         private readonly System.Collections.Generic.HashSet<BallisticProjectile> assessed=new System.Collections.Generic.HashSet<BallisticProjectile>();
         private float nextCoverScan;
+        [Header("Combat fairness")]
+        [SerializeField] private Vector2 attackPauseSeconds=new Vector2(1.15f,1.95f);
+        [SerializeField, Min(0)] private float careerScatter=1.2f, balancedScatter=1.7f, timidScatter=2.2f;
         private bool Career => district==1 || district==2;
         private bool Timid => district==5 || district==6 || district==8 || district==9;
         private bool Balanced => !Career && !Timid;
@@ -60,7 +63,7 @@ namespace SOTR
         protected override float AttackHesitation()
         {
             if(Random.value<0.35f) backstepUntil=Time.time+Random.Range(0.22f,0.5f);
-            return Random.Range(0.45f,1.65f);
+            return Random.Range(Mathf.Max(0,attackPauseSeconds.x),Mathf.Max(attackPauseSeconds.x,attackPauseSeconds.y));
         }
 
         private bool Perceives(Vector3 point, Transform subject,float radius,float halfAngle,float hearing)
@@ -235,6 +238,11 @@ namespace SOTR
             if(!aim) return;
             float flight=Range/weapon.Config.LaunchSpeed;
             Vector3 lead=enemy.transform.position+Vector3.up+enemy.Velocity*flight-transform.position-Vector3.up*1.33f;
+            if(attack && Time.time>=AttackReadyAt)
+            {
+                Vector2 miss=Random.insideUnitCircle*(Career?careerScatter:Timid?timidScatter:balancedScatter);
+                lead+=Side*miss.x+Vector3.up*miss.y;
+            }
             facing=((lead-0.5f*Physics.gravity*flight*flight).normalized-Vector3.up*0.24f).normalized;
             if(Physics.Linecast(transform.position+Vector3.up,enemy.transform.position+Vector3.up,out var hit,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                 attack &= hit.transform.IsChildOf(enemy.transform);

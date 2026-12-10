@@ -23,6 +23,12 @@ namespace SOTR
         public bool IsArrows => arrowPack;
         private void Start()
         {
+            BuildVisuals();
+            LiftSpawnedVisuals();
+        }
+
+        private void BuildVisuals()
+        {
             if (!arrowPack && MatchManager.Config?.medkitVisualPrefab != null) { WeaponVisuals.Attach(transform,MatchManager.Config.medkitVisualPrefab); return; }
             if (arrowPack)
             {

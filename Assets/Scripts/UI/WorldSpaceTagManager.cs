@@ -26,7 +26,8 @@ namespace SOTR
         }
         private void LateUpdate()
         {
-            if(!Camera.main) return;
+            badge.gameObject.SetActive(bot.IsAlive);
+            if(!bot.IsAlive || !Camera.main) return;
             badge.transform.rotation=Camera.main.transform.rotation;
             badge.text=$"D{bot.district}   {bot.CurrentTacticalStatusText}";
             float hp=(float)bot.Stats.Health/bot.Stats.HealthLimit;

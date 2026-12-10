@@ -7,8 +7,9 @@ namespace SOTR
     {
         [UnityEngine.Serialization.FormerlySerializedAs("medkits")]
         [SerializeField, Min(0)] private int startingMedkits = 2;
-        private const float RollDuration = 0.25f;
-        private const float RollDistance = 5f;
+        [Header("Dodge roll")]
+        [SerializeField, Min(0.01f)] private float rollDuration = 0.38f;
+        [SerializeField, Min(0f)] private float rollBurstSpeed = 16.5f, rollEndSpeed = 7.5f;
         private const float Gravity = -24f;
         private CharacterController motor;
         private TributeVisualBridge visuals;
@@ -65,8 +66,14 @@ namespace SOTR
             Hurt?.Invoke(Mathf.Min(amount,Stats.Health));
             SpatialAudioManager.Play(SoundCue.PlayerHurt,transform.position);
             Stats.Damage(amount);
-            visuals?.FlashHit();
-            if (!IsAlive) medicineTime = 0f;
+            if (IsAlive) visuals?.FlashHit();
+            else
+            {
+                medicineTime=rollTime=0f;
+                motor.enabled=false;
+                visuals?.Die();
+                enabled=false;
+            }
         }
 
         protected void TickCharacter(Vector3 move, Vector3 facing, bool sprintHeld, bool jumpPressed,
@@ -80,8 +87,8 @@ namespace SOTR
             if (!IsRolling && grounded && rollRequested && Time.time >= rollReadyAt && Stats.Spend(MatchManager.Config?.dodgeCost ?? 0f))
             {
                 medicineTime = 0f;
-                rollTime = RollDuration;
-                rollReadyAt = Time.time + RollDuration + 0.3f;
+                rollTime = rollDuration;
+                rollReadyAt = Time.time + rollDuration + 0.3f;
                 rollDirection = move.normalized;
                 transform.rotation = Quaternion.LookRotation(rollDirection);
                 visuals?.BeginRoll();
@@ -105,9 +112,11 @@ namespace SOTR
             if (rolling)
             {
                 float step = Mathf.Min(dt, rollTime);
-                displacement = rollDirection * (RollDistance / RollDuration * step);
+                // Integrate the linear speed ramp at the midpoint of this time slice.
+                float progress = 1f - (rollTime - step * 0.5f) / rollDuration;
+                displacement = rollDirection * (Mathf.Lerp(rollBurstSpeed, rollEndSpeed, progress) * step);
                 rollTime = Mathf.Max(0f, rollTime - dt);
-                rollProgress = 1f - rollTime / RollDuration;
+                rollProgress = 1f - rollTime / rollDuration;
             }
             else if (aiming || attackPressed)
             {
@@ -126,9 +135,11 @@ namespace SOTR
             CollisionFlags collision = motor.Move(displacement + Vector3.up * (verticalSpeed * dt));
             if ((collision & CollisionFlags.Above) != 0 && verticalSpeed > 0f) verticalSpeed = 0f;
             if (grounded && moving && !rolling && Time.time >= nextStep) { nextStep=Time.time+(sprint?0.32f:0.48f); SpatialAudioManager.Play(SoundCue.Footsteps,transform.position); }
+            visuals?.SetActionPose(!motor.isGrounded,verticalSpeed,rolling,aiming ? weapon : null,facing,healing);
             visuals?.Pose(grounded && !rolling ? move.magnitude * speed : 0f, rollProgress, dt);
             if (!rolling && attackPressed && Time.time >= attackReadyAt && weapon.Attack(this, facing, aiming))
                 {
+                visuals?.Attack(weapon,aiming);
                 attackReadyAt = Time.time + weapon.Cooldown + AttackHesitation();
                 var cue = weapon is AxeWeapon ? (aiming ? SoundCue.AxeThrow : SoundCue.AxeSwing) :
                     weapon is BowWeapon ? SoundCue.BowShoot : weapon is DaggerWeapon ? SoundCue.DaggerSlash :
@@ -145,15 +156,32 @@ namespace SOTR
 
         public void PlayPunch() => visuals?.Punch();
 
-        public BallisticPath GetShot(Vector3 direction, WeaponConfigSO weapon)
+        /*public virtual BallisticPath GetShot(Vector3 direction, WeaponConfigSO weapon)
+        {
+            Vector3 launch = (direction.normalized + Vector3.up * 0.24f).normalized;
+            Vector3 origin = transform.position + Vector3.up * (motor.height * 0.72f);
+            if(weapon.Kind==WeaponKind.Bow && Inventory.TryGetMuzzle(out var muzzle)) origin=muzzle;
+            return new BallisticPath(origin, launch * weapon.LaunchSpeed, Physics.gravity);
+        }*/
+        public virtual BallisticPath GetShot(Vector3 direction, WeaponConfigSO weapon)
         {
             Vector3 launch = (direction.normalized + Vector3.up * 0.24f).normalized;
             Vector3 origin = transform.position + Vector3.up * (motor.height * 0.72f);
             return new BallisticPath(origin, launch * weapon.LaunchSpeed, Physics.gravity);
         }
 
+
+        protected virtual Collider LockForStrike(float range) => null;
+
         public void Strike(Vector3 facing, float range, int damage)
         {
+            Collider locked=LockForStrike(range);
+            if(locked)
+            {
+                // FindLock has already confirmed this collider in the melee overlap and checked both sight lines.
+                DealHit(locked.GetComponentInParent<IDamageable>(),damage);
+                return;
+            }
             facing = Vector3.ProjectOnPlane(facing, Vector3.up).normalized;
             if (facing == Vector3.zero) facing = transform.forward;
             Vector3 chest = transform.position + Vector3.up * (motor.height * 0.58f);

@@ -8,8 +8,8 @@ namespace SOTR
 
         public override bool Attack(TributeCharacter owner, Vector3 direction, bool aiming)
         {
-            owner.Inventory.Thrust(Mathf.Max(0.5f, Config.MeleeRange - 1.4f));
-            Melee(owner, direction);
+            Melee(owner,direction);
+            owner.Inventory.ThrustForward(owner.transform.forward,Config.ThrustReach);
             return true;
         }
     }

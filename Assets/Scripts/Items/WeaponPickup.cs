@@ -24,6 +24,7 @@ namespace SOTR
                 Transform second = WeaponVisuals.Make(transform, config);
                 second.localPosition += Vector3.right * 0.19f;
             }
+            LiftSpawnedVisuals();
         }
 
         protected override bool Collect(TributeInventory inventory)
@@ -36,9 +37,8 @@ namespace SOTR
         public static void Spawn(WeaponConfigSO config, int count, Vector3 surface)
         {
             var root = new GameObject(config.Kind + " Pickup");
-            root.transform.position = surface + Vector3.up * 0.55f;
             var pickup=root.AddComponent<WeaponPickup>();
-            pickup.IsRoundLoot=true;
+            ArenaLootSpawner.PlacePickup(pickup,surface);
             pickup.Configure(config,count);
         }
     }

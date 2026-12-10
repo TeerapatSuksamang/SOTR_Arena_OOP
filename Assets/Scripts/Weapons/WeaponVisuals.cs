@@ -29,6 +29,7 @@ namespace SOTR
                 model.localPosition = Vector3.zero;
                 foreach (Collider c in model.GetComponentsInChildren<Collider>(true)) c.enabled = false;
                 foreach (Rigidbody r in model.GetComponentsInChildren<Rigidbody>(true)) r.isKinematic = true;
+                if(config.Kind==WeaponKind.Bow) model.gameObject.AddComponent<BowModelPose>().Initialize(config);
                 return model;
             }
 
@@ -66,6 +67,7 @@ namespace SOTR
                     Rod(root, new Vector3(0f, -top.y, top.z), top, 0.012f, Steel);
                     break;
             }
+            if(config.Kind==WeaponKind.Bow) root.gameObject.AddComponent<BowModelPose>().Initialize(config);
             return root;
         }
 

@@ -40,7 +40,7 @@ namespace SOTR
                 for(int i=0;i<2;i++) { inv.Select(i); inv.Drop(); }
                 ArenaLootSpawner.Supply(actor.transform.position+Vector3.left*0.6f,true,inv.Arrows);
                 ArenaLootSpawner.Supply(actor.transform.position+Vector3.right*0.6f,false,inv.Medkits);
-                actor.gameObject.SetActive(false);
+                actor.enabled=false;
             }
             if(actor!=player && Alive>1) return;
             Finished=true;

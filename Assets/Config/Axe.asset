@@ -17,6 +17,10 @@ MonoBehaviour:
   meleeRange: 2.25
   meleeDamage: 30
   cooldown: 0.8
-  projectileDamage: 40
-  launchSpeed: 15
-  visualPrefab: {fileID: 0}
+  projectileDamage: 50
+  launchSpeed: 30
+  visualPrefab: {fileID: 5320816111277946811, guid: adae6be6654e723469fedd60d61b200c, type: 3}
+  gripPositionOffset: {x: 0, y: 0, z: 0}
+  gripRotationOffset: {x: 0, y: 0, z: 0}
+  gripScale: {x: 1, y: 1, z: 1}
+  useLeftHandSocket: 0

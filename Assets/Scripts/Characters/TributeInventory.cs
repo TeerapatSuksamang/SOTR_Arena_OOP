@@ -2,12 +2,24 @@ using UnityEngine;
 
 namespace SOTR
 {
+    [DefaultExecutionOrder(100)]
     [DisallowMultipleComponent]
     public sealed class TributeInventory : MonoBehaviour
     {
         private readonly WeaponBase[] slots = new WeaponBase[2];
         private readonly UnarmedFist fists = new UnarmedFist();
-        private Transform held;
+        private Transform held,model;
+        private BowModelPose bowModel;
+        private Vector3 thrustDirection;
+        private bool forwardThrust;
+        public bool TryGetMuzzle(out Vector3 origin)
+        {
+            origin=default;
+            if(!model || !(ActiveWeapon is BowWeapon)) return false;
+            origin=model.TransformPoint(ActiveWeapon.Config.MuzzleOffset);
+            return true;
+        }
+        public void SampleBow(float time) { if(bowModel) bowModel.Sample(time); }
         private float thrustTime, thrustDistance;
         private const float ThrustDuration = 0.22f;
 
@@ -107,7 +119,12 @@ namespace SOTR
 
         private void RefreshHeld()
         {
-            thrustTime = 0f;
+            thrustTime=0f;
+            forwardThrust=false;
+            model=null;
+            bowModel=null;
+            var bridge=GetComponentInChildren<TributeVisualBridge>();
+            if(bridge) bridge.WeaponChanged();
             if (held != null)
             {
                 held.gameObject.SetActive(false);
@@ -116,17 +133,29 @@ namespace SOTR
             }
             WeaponBase weapon = slots[ActiveSlot];
             if (weapon == null) return;
-            var bridge = GetComponentInChildren<TributeVisualBridge>();
             if (bridge != null && bridge.RightHandSocket != null)
             {
                 held = new GameObject("Equipped " + weapon.Config.Kind).transform;
-                held.SetParent(bridge.RightHandSocket, false);
-                WeaponVisuals.Make(held, weapon.Config);
+                held.SetParent(weapon.Config.LeftHanded && bridge.LeftHandSocket ? bridge.LeftHandSocket : bridge.RightHandSocket,false);
+                model=WeaponVisuals.Make(held,weapon.Config);
+                weapon.Config.ApplyGrip(model);
+                bowModel=model.GetComponent<BowModelPose>();
             }
+        }
+
+        public void ThrustForward(Vector3 direction,float distance)
+        {
+            forwardThrust=true;
+            thrustDirection=direction.normalized;
+            thrustDistance=distance;
+            thrustTime=ThrustDuration;
         }
 
         public void Thrust(float distance)
         {
+            var bridge=GetComponentInChildren<TributeVisualBridge>();
+            if(bridge && bridge.AnimatesWeapon) return;
+            forwardThrust=false;
             thrustDistance = distance;
             thrustTime = ThrustDuration;
         }
@@ -136,7 +165,20 @@ namespace SOTR
             if (held == null || thrustTime <= 0f) return;
             thrustTime = Mathf.Max(0f, thrustTime - Time.deltaTime);
             float phase = (ThrustDuration - thrustTime) / ThrustDuration;
-            held.localPosition = thrustTime > 0f ? Vector3.forward * (thrustDistance * Mathf.Sin(Mathf.PI * phase)) : Vector3.zero;
+            if(forwardThrust && model)
+            {
+                // Compensate for the authored hand swing while extending along the actual attack ray.
+                held.localRotation=Quaternion.identity;
+                Vector3 shaft=model.TransformDirection(ActiveWeapon.Config.ShaftAxis);
+                if(shaft.sqrMagnitude>0.001f && thrustTime>0f)
+                {
+                    Quaternion aligned=Quaternion.FromToRotation(shaft,thrustDirection)*held.rotation;
+                    float recover=Mathf.Clamp01((1f-phase)*5f);
+                    held.rotation=Quaternion.Slerp(held.rotation,aligned,recover);
+                }
+            }
+            Vector3 axis=forwardThrust ? held.parent.InverseTransformVector(thrustDirection) : Vector3.forward;
+            held.localPosition=thrustTime>0 ? axis*(thrustDistance*Mathf.Sin(Mathf.PI*phase)) : Vector3.zero;
         }
     }
 }

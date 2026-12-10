@@ -15,11 +15,11 @@ MonoBehaviour:
   playerVisualPrefab: {fileID: 0}
   botVisualPrefab: {fileID: 0}
   animatorController: {fileID: 0}
-  daggerVisualPrefab: {fileID: 0}
-  tridentVisualPrefab: {fileID: 0}
-  axeVisualPrefab: {fileID: 0}
-  bowVisualPrefab: {fileID: 0}
-  arrowVisualPrefab: {fileID: 0}
+  daggerVisualPrefab: {fileID: 4489677676252728369, guid: 39ec6af3eb8c70848b3da75dbf39628f, type: 3}
+  tridentVisualPrefab: {fileID: 1401713060873503980, guid: 72fc84d4624f140498736783e8007a55, type: 3}
+  axeVisualPrefab: {fileID: 5320816111277946811, guid: adae6be6654e723469fedd60d61b200c, type: 3}
+  bowVisualPrefab: {fileID: 6957463956863640431, guid: 7076aac120d89da4996ba4b35f82f8f4, type: 3}
+  arrowVisualPrefab: {fileID: 6739896916683204652, guid: e3787be58bd99af49b6d984cca640c3b, type: 3}
   medkitVisualPrefab: {fileID: 0}
   cornucopiaPrefab: {fileID: 0}
   treePrefabs: []

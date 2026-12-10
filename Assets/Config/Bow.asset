@@ -18,5 +18,22 @@ MonoBehaviour:
   meleeDamage: 0
   cooldown: 0.6
   projectileDamage: 30
-  launchSpeed: 29
-  visualPrefab: {fileID: 0}
+  launchSpeed: 60
+  visualPrefab: {fileID: 6957463956863640431, guid: 7076aac120d89da4996ba4b35f82f8f4, type: 3}
+  gripPositionOffset: {x: 0, y: 0, z: 0}
+  gripRotationOffset: {x: 0, y: 0, z: 0}
+  gripScale: {x: 1, y: 1, z: 1}
+  useLeftHandSocket: 1
+  bowGripEuler: {x: 0, y: 180, z: 0}
+  tridentGripEuler: {x: 80, y: 0, z: 0}
+  tridentGripTranslation: {x: 0, y: -0.04, z: 0.12}
+  thrustReach: 0.6
+  muzzleLocalOffset: {x: 0, y: -1, z: 0}
+  bowAimTorsoYawOffset: 65
+  bowHoldNormalizedTime: 0.65
+  bowCycleSeconds: 1
+  drawSpeed: 1
+  reverseSpeed: 1.2
+  releaseSpeed: 1.4
+  bowModelClip: {fileID: 0}
+  tridentShaftAxis: {x: 0, y: 1, z: 0}

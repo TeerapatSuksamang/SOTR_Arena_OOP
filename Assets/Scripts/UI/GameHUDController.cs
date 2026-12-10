@@ -56,7 +56,7 @@ namespace SOTR
             string status=player.IsRolling?"ม้วนตัวหลบ!":player.IsUsingMedicine?"ใช้ยา":stats.IsExhausted?"เหนื่อยหอบ!":inv.ActiveWeapon is UnarmedFist?$"มือเปล่า (+{MatchManager.Config.unarmedSpeedBonus:P0} วิ่งไว)":"";
             GUI.Label(new Rect(18,66,220,28),status);
             float gap=player.IsAiming?3:7;
-            GUI.color=Sighted && Sighted!=player?Color.red:Color.white;
+            GUI.color=player.HasMeleeLock?Color.red:Color.white;
             foreach(int s in new[]{-1,1})
             {
                 GUI.DrawTexture(new Rect(x+s*gap-(s<0?5:0),y,5,2),Texture2D.whiteTexture);
