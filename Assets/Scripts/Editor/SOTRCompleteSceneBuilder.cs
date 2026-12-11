@@ -17,6 +17,11 @@ namespace SOTR.Editor
             if(!config.arenaSkybox)
                 config.arenaSkybox=AssetDatabase.LoadAssetAtPath<Material>(
                     "Assets/Fantasy Skybox FREE/Panoramics/FS003/FS003_Snowy.mat");
+            if(!config.panoramaTexture && config.arenaSkybox)
+                config.panoramaTexture=config.arenaSkybox.mainTexture as Texture2D;
+            if(!config.panoramaShader)
+                config.panoramaShader=AssetDatabase.LoadAssetAtPath<Shader>(
+                    "Assets/Shaders/SOTR_WebGLPanoramicSkybox.shader");
             if(!config.soundBank) config.soundBank=Asset<SoundBankSO>("Arena Sound Bank");
             System.Array.Resize(ref config.weapons,4);
             for(int i=0;i<4;i++)

@@ -22,6 +22,8 @@ MonoBehaviour:
   arrowVisualPrefab: {fileID: 6739896916683204652, guid: e3787be58bd99af49b6d984cca640c3b, type: 3}
   medkitVisualPrefab: {fileID: 0}
   arenaSkybox: {fileID: 2100000, guid: b141c8e4f6387ef45b13a68b10c88b7f, type: 2}
+  panoramaTexture: {fileID: 2800000, guid: f4d685236ef56ef41a4ddef00508a2c5, type: 3}
+  panoramaShader: {fileID: 4800000, guid: 291d896a3506488c953d68ade6aa14b9, type: 3}
   cornucopiaPrefab: {fileID: 0}
   treePrefabs: []
   rockPrefabs: []

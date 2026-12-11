@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace SOTR
 {
@@ -9,6 +10,9 @@ namespace SOTR
         [SerializeField, Min(0.01f)] private float degreesPerPixel = 0.12f;
         private float yaw, pitch = 10f;
         private Camera view;
+        private Material runtimeSky, previousSky;
+        private Skybox cameraSky;
+        private Material previousCameraSky;
         [Header("Normal framing")]
         [SerializeField] private Vector3 normalShoulderOffset = new Vector3(.68f, .12f, 0f);
         [SerializeField, Min(.1f)] private float normalDistance = 3.35f;
@@ -31,6 +35,7 @@ namespace SOTR
 
         public void SetScenicView(bool active)
         {
+            if (isActiveAndEnabled && runtimeSky) ApplySky();
             if (scenic == active) return;
             scenic = active;
             if (active)
@@ -112,14 +117,53 @@ namespace SOTR
         private void Awake()
         {
             view = GetComponent<Camera>();
-            // Both the menu and gameplay use this camera, including in older solid-color scenes.
-            var config = MatchManager.Config;
-            if (config && config.arenaSkybox)
-                RenderSettings.skybox = config.arenaSkybox;
-            if (MatchManager.Instance && RenderSettings.skybox)
-                view.clearFlags = CameraClearFlags.Skybox;
-
+            if (MatchManager.Instance) InitializeSky(MatchManager.Config);
             if (target != null) Follow(target);
+        }
+
+        private void InitializeSky(SOTRAssetAndBalanceConfigSO config)
+        {
+            previousSky = RenderSettings.skybox;
+            cameraSky = view.GetComponent<Skybox>();
+            if (cameraSky) previousCameraSky = cameraSky.material;
+            var source = config && config.arenaSkybox ? config.arenaSkybox : previousSky;
+            var shader = config && config.panoramaShader
+                ? config.panoramaShader : Shader.Find("SOTR/WebGLPanoramicSkybox");
+            Texture texture = config ? config.panoramaTexture : null;
+            if (!texture && source && source.HasProperty("_MainTex")) texture = source.GetTexture("_MainTex");
+            if (!texture && source && source.HasProperty("_Tex")) texture = source.GetTexture("_Tex");
+
+            if (shader && shader.isSupported && texture is Texture2D)
+            {
+                runtimeSky = new Material(shader) { name = "Arena panorama (runtime)", mainTexture = texture };
+                if (source && source.HasProperty("_Tint")) runtimeSky.SetColor("_Tint", source.GetColor("_Tint"));
+                if (source && source.HasProperty("_Exposure")) runtimeSky.SetFloat("_Exposure", source.GetFloat("_Exposure"));
+                if (source && source.HasProperty("_Rotation")) runtimeSky.SetFloat("_Rotation", source.GetFloat("_Rotation"));
+            }
+            else
+            {
+                Debug.LogWarning($"Arena panorama unavailable (shader: {shader}, texture: {texture}). Using scene skybox.", this);
+                RenderSettings.skybox = source;
+            }
+            ApplySky();
+        }
+
+        private void ApplySky()
+        {
+            // URP exposes Background Type through the base Camera's clearFlags.
+            var data = view.GetUniversalAdditionalCameraData();
+            if (data.renderType != CameraRenderType.Base) data.renderType = CameraRenderType.Base;
+            view.clearFlags = CameraClearFlags.Skybox;
+            if (runtimeSky) RenderSettings.skybox = runtimeSky;
+            if (cameraSky) cameraSky.material = RenderSettings.skybox;
+        }
+
+        private void OnDestroy()
+        {
+            if (cameraSky && cameraSky.material == runtimeSky) cameraSky.material = previousCameraSky;
+            if (!runtimeSky) return;
+            if (RenderSettings.skybox == runtimeSky) RenderSettings.skybox = previousSky;
+            Destroy(runtimeSky);
         }
 
         private void LateUpdate()

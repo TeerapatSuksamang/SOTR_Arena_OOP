@@ -9,8 +9,11 @@ namespace SOTR
         [SerializeField] public RuntimeAnimatorController animatorController;
         [Header("Equipment models")]
         [SerializeField] public GameObject daggerVisualPrefab, tridentVisualPrefab, axeVisualPrefab, bowVisualPrefab, arrowVisualPrefab, medkitVisualPrefab;
-        [Header("Arena scenery")]
+        [Header("Arena sky (360 panorama)")]
         [SerializeField] public Material arenaSkybox;
+        [SerializeField] public Texture2D panoramaTexture;
+        [SerializeField] public Shader panoramaShader;
+        [Header("Arena scenery")]
         [SerializeField] public GameObject cornucopiaPrefab;
         [SerializeField] public GameObject[] treePrefabs, rockPrefabs, pillarPrefabs, flowerPrefabs;
         [Header("Weapon balance assets (Dagger, Trident, Axe, Bow)")]
